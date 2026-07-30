@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "perapp-sim"
+version = "0.1.0"
+description = "Simulator for comparing per-application memory reclaim policies"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "matplotlib",
+  "numpy",
+  "orjson",
+  "pandas",
+  "pydantic",
+  "typer",
+]
+
+[project.optional-dependencies]
+dev = [
+  "mypy",
+  "pytest",
+  "ruff",
+]
+
+[tool.setuptools.packages.find]
+include = ["simulator*"]
+
+[tool.pytest.ini_options]
+testpaths = ["simulator/tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["simulator"]
+exclude = ["simulator/tests"]
