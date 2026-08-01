@@ -1,0 +1,238 @@
+"""Deterministic synthetic profiles and pre-generated launch access events."""
+
+from collections import Counter
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from simulator.config.models import ExperimentConfig
+from simulator.model import AppProfile
+from simulator.workload.lsapp import LaunchRecord
+
+
+@dataclass(frozen=True)
+class LaunchAccessEvent:
+    step: int
+    timestamp: float
+    app_id: str
+    file_hot_accessed: int
+    file_cold_accessed: int
+    anon_hot_accessed: int
+    anon_cold_accessed: int
+    new_anon_pages: int
+    session_duration_seconds: float
+
+
+def generate_app_profiles(config: ExperimentConfig) -> dict[str, AppProfile]:
+    """Generate app profiles without correlating app frequency and footprint."""
+    app_ids = tuple(
+        f"app-{index:03d}" for index in range(config.workload.synthetic_app_count)
+    )
+    return generate_app_profiles_for_ids(config, app_ids)
+
+
+def generate_app_profiles_for_ids(
+    config: ExperimentConfig,
+    app_ids: tuple[str, ...],
+    launch_frequencies: dict[str, int] | None = None,
+) -> dict[str, AppProfile]:
+    """Generate independent synthetic memory profiles for supplied app IDs."""
+    rng = np.random.default_rng(config.experiment.seed)
+    settings = config.app_profile
+    profiles: dict[str, AppProfile] = {}
+    for app_id in sorted(app_ids):
+        initial_anon = int(
+            rng.integers(
+                settings.min_initial_anon_pages,
+                settings.max_initial_anon_pages + 1,
+            )
+        )
+        minimum_max_anon = max(settings.min_max_anon_pages, initial_anon)
+        profiles[app_id] = AppProfile(
+            app_id=app_id,
+            file_pages=int(
+                rng.integers(settings.min_file_pages, settings.max_file_pages + 1)
+            ),
+            initial_anon_pages=initial_anon,
+            max_anon_pages=int(
+                rng.integers(minimum_max_anon, settings.max_max_anon_pages + 1)
+            ),
+            anon_growth_pages_per_second=float(
+                rng.uniform(
+                    settings.min_anon_growth_pages_per_second,
+                    settings.max_anon_growth_pages_per_second,
+                )
+            ),
+            file_hot_ratio=float(
+                rng.uniform(settings.min_file_hot_ratio, settings.max_file_hot_ratio)
+            ),
+            anon_hot_ratio=float(
+                rng.uniform(settings.min_anon_hot_ratio, settings.max_anon_hot_ratio)
+            ),
+        )
+    if launch_frequencies is not None:
+        profiles = _apply_frequency_correlations(
+            profiles,
+            launch_frequencies,
+            settings.frequency_size_correlation,
+            settings.frequency_hotness_correlation,
+            rng,
+        )
+    return profiles
+
+
+def _rank_for_correlation(
+    app_ids: tuple[str, ...],
+    frequencies: dict[str, int],
+    correlation: float,
+    rng: np.random.Generator,
+) -> dict[str, int]:
+    frequency = np.asarray(
+        [frequencies.get(app_id, 0) for app_id in app_ids], dtype=float
+    )
+    if float(frequency.std()) > 0:
+        frequency = (frequency - frequency.mean()) / frequency.std()
+    else:
+        frequency = np.zeros_like(frequency)
+    noise = rng.normal(size=len(app_ids))
+    score = correlation * frequency + np.sqrt(max(0.0, 1 - correlation**2)) * noise
+    order = np.argsort(score, kind="stable")
+    return {app_ids[int(index)]: rank for rank, index in enumerate(order)}
+
+
+def _apply_frequency_correlations(
+    profiles: dict[str, AppProfile],
+    frequencies: dict[str, int],
+    size_correlation: float,
+    hotness_correlation: float,
+    rng: np.random.Generator,
+) -> dict[str, AppProfile]:
+    app_ids = tuple(sorted(profiles))
+    result = dict(profiles)
+    if size_correlation != 0:
+        ranks = _rank_for_correlation(app_ids, frequencies, size_correlation, rng)
+        size_payloads = sorted(
+            (
+                profile.file_pages,
+                profile.initial_anon_pages,
+                profile.max_anon_pages,
+                profile.anon_growth_pages_per_second,
+            )
+            for profile in profiles.values()
+        )
+        for app_id in app_ids:
+            file_pages, initial_anon, max_anon, growth = size_payloads[ranks[app_id]]
+            result[app_id] = replace(
+                result[app_id],
+                file_pages=file_pages,
+                initial_anon_pages=initial_anon,
+                max_anon_pages=max_anon,
+                anon_growth_pages_per_second=growth,
+            )
+    if hotness_correlation != 0:
+        ranks = _rank_for_correlation(app_ids, frequencies, hotness_correlation, rng)
+        hotness_payloads = sorted(
+            (profile.file_hot_ratio, profile.anon_hot_ratio)
+            for profile in profiles.values()
+        )
+        for app_id in app_ids:
+            file_hot, anon_hot = hotness_payloads[ranks[app_id]]
+            result[app_id] = replace(
+                result[app_id], file_hot_ratio=file_hot, anon_hot_ratio=anon_hot
+            )
+    return result
+
+
+def generate_synthetic_launch_records(
+    config: ExperimentConfig,
+) -> tuple[LaunchRecord, ...]:
+    """Generate only the app launch sequence, independently of profiles."""
+    app_ids = tuple(
+        f"app-{index:03d}" for index in range(config.workload.synthetic_app_count)
+    )
+    rng = np.random.default_rng(config.experiment.seed + 1)
+    return tuple(
+        LaunchRecord(
+            timestamp=step * config.workload.synthetic_interarrival_seconds,
+            app_id=app_ids[int(rng.integers(0, len(app_ids)))],
+        )
+        for step in range(config.workload.max_events)
+    )
+
+
+def generate_synthetic_access_trace(
+    config: ExperimentConfig, profiles: dict[str, AppProfile]
+) -> tuple[LaunchAccessEvent, ...]:
+    """Generate the policy-independent access trace once for all later runs."""
+    records = generate_synthetic_launch_records(config)
+    return generate_access_trace(config, profiles, records)
+
+
+def profile_frequencies(records: tuple[LaunchRecord, ...]) -> dict[str, int]:
+    """Count launches for profile correlation without exposing future to policies."""
+    return dict(Counter(record.app_id for record in records))
+
+
+def generate_access_trace(
+    config: ExperimentConfig,
+    profiles: dict[str, AppProfile],
+    records: tuple[LaunchRecord, ...],
+) -> tuple[LaunchAccessEvent, ...]:
+    """Attach deterministic memory accesses to an existing launch sequence."""
+    rng = np.random.default_rng(config.experiment.seed + 2)
+    anon_totals = dict.fromkeys(profiles, 0)
+    events: list[LaunchAccessEvent] = []
+    workload = config.workload
+    for step, record in enumerate(records[: workload.max_events]):
+        app_id = record.app_id
+        profile = profiles[app_id]
+        duration = float(
+            np.clip(
+                rng.lognormal(
+                    mean=(
+                        np.log(workload.session_duration_mean_seconds)
+                        - workload.session_duration_sigma**2 / 2
+                    ),
+                    sigma=workload.session_duration_sigma,
+                ),
+                workload.session_duration_min_seconds,
+                workload.session_duration_max_seconds,
+            )
+        )
+        existing_anon = anon_totals[app_id]
+        initial = profile.initial_anon_pages if existing_anon == 0 else 0
+        growth = (
+            int(profile.anon_growth_pages_per_second * duration)
+            if config.memory_behavior.anon_growth_enabled
+            else 0
+        )
+        new_anon = min(initial + growth, profile.max_anon_pages - existing_anon)
+        anon_hot = int(existing_anon * profile.anon_hot_ratio)
+        file_hot = int(profile.file_pages * profile.file_hot_ratio)
+        events.append(
+            LaunchAccessEvent(
+                step=step,
+                timestamp=record.timestamp,
+                app_id=app_id,
+                file_hot_accessed=int(
+                    rng.binomial(file_hot, config.access.hot_access_rate)
+                ),
+                file_cold_accessed=int(
+                    rng.binomial(
+                        profile.file_pages - file_hot, config.access.cold_access_rate
+                    )
+                ),
+                anon_hot_accessed=int(
+                    rng.binomial(anon_hot, config.access.hot_access_rate)
+                ),
+                anon_cold_accessed=int(
+                    rng.binomial(
+                        existing_anon - anon_hot, config.access.cold_access_rate
+                    )
+                ),
+                new_anon_pages=new_anon,
+                session_duration_seconds=duration,
+            )
+        )
+        anon_totals[app_id] += new_anon
+    return tuple(events)

@@ -1,0 +1,14 @@
+extends = "../default.toml"
+
+[experiment]
+name = "memory-pressure-sweep"
+
+[workload]
+max_events = 500
+
+[sweep]
+repetitions = 3
+
+[sweep.parameters]
+"system.capacity_pages" = [500_000, 750_000, 1_000_000]
+"access.cold_access_rate" = [0.05, 0.10, 0.20]

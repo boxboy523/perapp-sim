@@ -21,12 +21,17 @@
             pytest
             ruff
             typer
+            jsonschema
           ]);
+          simulatorCli = pkgs.writeShellScriptBin "simulator" ''
+            exec ${python}/bin/python -m simulator.cli.app "$@"
+          '';
         in {
           default = pkgs.mkShell {
             packages = [
               python
               pkgs.nodejs_22
+              simulatorCli
             ];
 
             shellHook = ''

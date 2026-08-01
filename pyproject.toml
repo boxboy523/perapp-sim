@@ -14,8 +14,12 @@ dependencies = [
   "orjson",
   "pandas",
   "pydantic",
+  "jsonschema",
   "typer",
 ]
+
+[project.scripts]
+simulator = "simulator.cli.app:app"
 
 [project.optional-dependencies]
 dev = [

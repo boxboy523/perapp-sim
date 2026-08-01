@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://perapp-sim.local/event.schema.json",
+  "title": "Per-app simulator launch event",
+  "type": "object",
+  "required": ["step", "timestamp", "policy", "launched_app", "accessed_pages", "memory_before", "required_pages", "reclaim", "refault", "memory_after", "launch_penalty", "cumulative"],
+  "properties": {
+    "step": {"type": "integer", "minimum": 0},
+    "timestamp": {"type": "number"},
+    "policy": {"type": "string", "minLength": 1},
+    "launched_app": {"type": "string", "minLength": 1},
+    "session_duration_seconds": {"type": "number", "minimum": 0},
+    "accessed_pages": {
+      "type": "object",
+      "required": ["file_hot", "file_cold", "anon_hot", "anon_cold"],
+      "properties": {
+        "file_hot": {"type": "integer", "minimum": 0},
+        "file_cold": {"type": "integer", "minimum": 0},
+        "anon_hot": {"type": "integer", "minimum": 0},
+        "anon_cold": {"type": "integer", "minimum": 0}
+      }
+    },
+    "memory_before": {"$ref": "#/$defs/memory"},
+    "memory_after": {"$ref": "#/$defs/memory"},
+    "required_pages": {
+      "type": "object",
+      "required": ["file_refault", "anon_refault", "new_anon"],
+      "properties": {
+        "file_refault": {"type": "integer", "minimum": 0},
+        "anon_refault": {"type": "integer", "minimum": 0},
+        "new_anon": {"type": "integer", "minimum": 0}
+      }
+    },
+    "reclaim": {
+      "type": "object",
+      "required": ["triggered", "target_pages", "actual_pages", "over_reclaim_pages", "scanned_pages", "victims", "latency"],
+      "properties": {
+        "triggered": {"type": "boolean"},
+        "target_pages": {"type": "integer", "minimum": 0},
+        "actual_pages": {"type": "integer", "minimum": 0},
+        "over_reclaim_pages": {"type": "integer", "minimum": 0},
+        "scanned_pages": {"type": "integer", "minimum": 0},
+        "latency": {"type": "number", "minimum": 0},
+        "victims": {"type": "array", "items": {"$ref": "#/$defs/victim"}}
+      }
+    },
+    "refault": {
+      "type": "object",
+      "required": ["file_pages", "anon_pages", "hot_pages", "cold_pages", "latency"],
+      "properties": {
+        "file_pages": {"type": "integer", "minimum": 0},
+        "anon_pages": {"type": "integer", "minimum": 0},
+        "hot_pages": {"type": "integer", "minimum": 0},
+        "cold_pages": {"type": "integer", "minimum": 0},
+        "latency": {"type": "number", "minimum": 0}
+      }
+    },
+    "launch_penalty": {"type": "number", "minimum": 0},
+    "cumulative": {
+      "type": "object",
+      "required": ["reclaimed_pages", "scanned_pages", "over_reclaim_pages", "refault_pages", "latency"],
+      "properties": {
+        "reclaimed_pages": {"type": "integer", "minimum": 0},
+        "scanned_pages": {"type": "integer", "minimum": 0},
+        "over_reclaim_pages": {"type": "integer", "minimum": 0},
+        "refault_pages": {"type": "integer", "minimum": 0},
+        "latency": {"type": "number", "minimum": 0}
+      }
+    },
+    "apps": {"type": "array", "items": {"$ref": "#/$defs/app"}}
+  },
+  "$defs": {
+    "memory": {
+      "type": "object",
+      "required": ["free_pages", "used_pages"],
+      "properties": {"free_pages": {"type": "integer", "minimum": 0}, "used_pages": {"type": "integer", "minimum": 0}}
+    },
+    "victim": {
+      "type": "object",
+      "required": ["app_id", "memory_class", "pages", "whole_app_batch"],
+      "properties": {
+        "app_id": {"type": "string"},
+        "memory_class": {"enum": ["file_hot", "file_cold", "anon_hot", "anon_cold"]},
+        "pages": {"type": "integer", "minimum": 0},
+        "whole_app_batch": {"type": "boolean"}
+      }
+    },
+    "app": {
+      "type": "object",
+      "required": ["app_id", "resident_file_hot", "resident_file_cold", "resident_anon_hot", "resident_anon_cold", "evicted_file_hot", "evicted_file_cold", "evicted_anon_hot", "evicted_anon_cold", "launches", "last_launch_step", "queue_state"],
+      "properties": {
+        "app_id": {"type": "string"},
+        "resident_file_hot": {"type": "integer", "minimum": 0},
+        "resident_file_cold": {"type": "integer", "minimum": 0},
+        "resident_anon_hot": {"type": "integer", "minimum": 0},
+        "resident_anon_cold": {"type": "integer", "minimum": 0},
+        "evicted_file_hot": {"type": "integer", "minimum": 0},
+        "evicted_file_cold": {"type": "integer", "minimum": 0},
+        "evicted_anon_hot": {"type": "integer", "minimum": 0},
+        "evicted_anon_cold": {"type": "integer", "minimum": 0},
+        "launches": {"type": "integer", "minimum": 0},
+        "last_launch_step": {"type": "integer"},
+        "queue_state": {"enum": ["active", "inactive"]}
+      }
+    }
+  }
+}

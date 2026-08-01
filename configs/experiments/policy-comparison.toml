@@ -1,0 +1,4 @@
+extends = "../default.toml"
+
+[experiment]
+name = "policy-comparison"

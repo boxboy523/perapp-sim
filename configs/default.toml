@@ -1,0 +1,104 @@
+[experiment]
+name = "default-policy-comparison"
+seed = 42
+output_dir = "outputs"
+policies = ["lru", "perapp", "2q", "hierarchical", "oracle-page"]
+
+[workload]
+source = "synthetic"
+input_path = "data/processed/lsapp"
+user_id = "user-001"
+max_events = 5000
+synthetic_app_count = 20
+synthetic_interarrival_seconds = 60.0
+session_duration_model = "lognormal"
+session_duration_min_seconds = 2.0
+session_duration_max_seconds = 600.0
+session_duration_mean_seconds = 45.0
+session_duration_sigma = 0.8
+
+[system]
+page_size_bytes = 4096
+capacity_pages = 1_000_000
+low_watermark_ratio = 0.10
+high_watermark_ratio = 0.20
+
+[app_profile]
+generation_mode = "synthetic"
+profile_scenario = "size_skewed"
+min_file_pages = 10_000
+max_file_pages = 80_000
+min_initial_anon_pages = 5_000
+max_initial_anon_pages = 40_000
+min_max_anon_pages = 20_000
+max_max_anon_pages = 120_000
+min_anon_growth_pages_per_second = 1.0
+max_anon_growth_pages_per_second = 30.0
+min_file_hot_ratio = 0.10
+max_file_hot_ratio = 0.40
+min_anon_hot_ratio = 0.10
+max_anon_hot_ratio = 0.40
+frequency_size_correlation = 0.0
+frequency_hotness_correlation = 0.0
+
+[access]
+hot_access_rate = 1.0
+cold_access_rate = 0.10
+pre_generate_access_trace = true
+
+[memory_behavior]
+file_size_fixed = true
+anon_growth_enabled = true
+new_anon_initial_class = "cold"
+transient_pages_enabled = false
+free_transient_pages_on_switch = true
+
+[cost]
+unit = "normalized"
+page_scan_cost = 0.20
+app_selection_cost = 5.0
+anon_reclaim_cost_per_page = 1.00
+file_reclaim_cost_per_page = 0.15
+anon_refault_cost_per_page = 1.20
+file_refault_cost_per_page = 3.00
+whole_app_batch_fixed_cost = 20.0
+whole_app_batch_cost_per_page = 0.40
+
+[policy.lru]
+group_granularity_pages = 256
+reference_aging_interval_events = 1
+
+[policy.perapp]
+priority_strategy = "frequency_recency"
+frequency_weight = 0.5
+recency_weight = 0.5
+reclaim_order = ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+
+[policy.2q]
+promotion_required_reuses = 1
+promotion_window_events = 20
+demotion_after_events = 100
+inactive_reclaim_mode = "partial"
+reclaim_order = ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+
+[policy.hierarchical]
+inactive_reclaim_mode = "whole_app"
+active_reclaim_order = ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+allow_over_reclaim = true
+
+[policy.oracle]
+variant = "page"
+decision_cost = 0.0
+
+[logging]
+event_log_format = "jsonl"
+include_app_snapshots = true
+include_page_group_details = true
+snapshot_interval_events = 1
+
+[visualization]
+default_policy = "lru"
+playback_events_per_second = 2.0
+max_visible_apps = 30
+show_evicted_memory = true
+show_cost_breakdown = true

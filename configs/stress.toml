@@ -1,0 +1,11 @@
+extends = "default.toml"
+
+[experiment]
+name = "stress-policy-comparison"
+
+[workload]
+max_events = 20_000
+synthetic_app_count = 50
+
+[system]
+capacity_pages = 600_000

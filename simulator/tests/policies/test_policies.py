@@ -1,0 +1,150 @@
+from simulator.config import load_config
+from simulator.model import AppMemoryState, AppProfile, SimulationState
+from simulator.policies import (
+    GlobalLruPolicy,
+    HierarchicalPolicy,
+    OracleAppPolicy,
+    OraclePagePolicy,
+    PerAppPolicy,
+    ReclaimContext,
+    TwoQPolicy,
+)
+from simulator.workload import LaunchAccessEvent
+
+
+def state_with_resident_apps() -> SimulationState:
+    apps = {}
+    for app_id in ("app-a", "app-b", "app-c"):
+        profile = AppProfile(app_id, 10, 0, 0, 0.0, 0.5, 0.0)
+        app = AppMemoryState.from_profile(profile)
+        app.evicted_file_hot = 0
+        app.evicted_file_cold = 0
+        app.resident_file_hot = 5
+        app.resident_file_cold = 5
+        apps[app_id] = app
+    return SimulationState(100, apps)
+
+
+def launch(step: int, app_id: str) -> LaunchAccessEvent:
+    return LaunchAccessEvent(step, float(step), app_id, 0, 0, 0, 0, 0, 1.0)
+
+
+def test_global_lru_selects_oldest_page_group() -> None:
+    state = state_with_resident_apps()
+    state.apps["app-a"].group_last_access.update(file_hot=3, file_cold=3)
+    state.apps["app-b"].group_last_access.update(file_hot=1, file_cold=1)
+
+    config = load_config("configs/default.toml")
+    decision = GlobalLruPolicy(config.policy.lru).reclaim(
+        state, 4, ReclaimContext(step=5, launched_app="app-c")
+    )
+
+    assert decision.victims[0].app_id == "app-b"
+    assert decision.victims[0].memory_class == "file_cold"
+
+
+def test_perapp_uses_only_current_frequency_and_recency() -> None:
+    state = state_with_resident_apps()
+    state.apps["app-a"].launches = 10
+    state.apps["app-a"].last_launch_step = 9
+    state.apps["app-b"].launches = 1
+    state.apps["app-b"].last_launch_step = 1
+    config = load_config("configs/default.toml")
+
+    decision = PerAppPolicy(config.policy.perapp).reclaim(
+        state, 3, ReclaimContext(step=10, launched_app="app-c")
+    )
+
+    assert decision.victims[0].app_id == "app-b"
+    assert decision.victims[0].memory_class == "file_cold"
+
+
+def test_oracle_app_selects_app_used_farthest_in_future() -> None:
+    state = state_with_resident_apps()
+    events = (
+        launch(0, "app-c"),
+        launch(1, "app-a"),
+        launch(2, "app-c"),
+        launch(3, "app-b"),
+    )
+    policy = OracleAppPolicy()
+    policy.prepare(events)
+    policy.on_launch(state, events[0])
+
+    decision = policy.reclaim(state, 5, ReclaimContext(step=0, launched_app="app-c"))
+
+    assert decision.victims[0].app_id == "app-b"
+
+
+def test_oracle_prefers_never_used_again_over_any_future_use() -> None:
+    state = state_with_resident_apps()
+    events = (launch(0, "app-c"), launch(1, "app-a"))
+    policy = OracleAppPolicy()
+    policy.prepare(events)
+    policy.on_launch(state, events[0])
+
+    decision = policy.reclaim(state, 5, ReclaimContext(step=0, launched_app="app-c"))
+
+    assert decision.victims[0].app_id == "app-b"
+
+
+def test_oracle_page_selects_group_used_farthest_in_future() -> None:
+    state = state_with_resident_apps()
+    events = (
+        LaunchAccessEvent(0, 0.0, "app-c", 1, 0, 0, 0, 0, 1.0),
+        LaunchAccessEvent(1, 1.0, "app-a", 5, 0, 0, 0, 0, 1.0),
+        LaunchAccessEvent(2, 2.0, "app-b", 0, 5, 0, 0, 0, 1.0),
+    )
+    policy = OraclePagePolicy()
+    policy.prepare(events)
+    policy.on_launch(state, events[0])
+
+    decision = policy.reclaim(state, 3, ReclaimContext(step=0, launched_app="app-c"))
+
+    assert decision.victims[0].app_id == "app-a"
+    assert decision.victims[0].memory_class == "file_cold"
+
+
+def test_two_q_promotes_reused_app_and_demotes_stale_app() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    queue_config = config.policy.two_q.model_copy(
+        update={"promotion_window_events": 5, "demotion_after_events": 3}
+    )
+    policy = TwoQPolicy(queue_config)
+
+    policy.on_launch(state, launch(0, "app-a"))
+    assert state.apps["app-a"].queue_state == "inactive"
+    state.apps["app-a"].last_launch_step = 0
+    policy.on_launch(state, launch(2, "app-a"))
+    assert state.apps["app-a"].queue_state == "active"
+    state.apps["app-a"].last_launch_step = 2
+    policy.on_launch(state, launch(5, "app-b"))
+    assert state.apps["app-a"].queue_state == "inactive"
+
+
+def test_hierarchical_whole_app_reclaim_records_over_reclaim() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    state.apps["app-a"].queue_state = "inactive"
+    state.apps["app-b"].queue_state = "active"
+    policy = HierarchicalPolicy(config.policy.hierarchical, config.policy.two_q)
+
+    decision = policy.reclaim(state, 3, ReclaimContext(step=5, launched_app="app-c"))
+
+    assert decision.reclaimed_pages == 10
+    assert decision.over_reclaim_pages == 7
+    assert {victim.app_id for victim in decision.victims} == {"app-a"}
+    assert all(victim.whole_app_batch for victim in decision.victims)
+
+
+def test_two_q_reclaims_inactive_before_active() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    state.apps["app-a"].queue_state = "inactive"
+    state.apps["app-b"].queue_state = "active"
+    policy = TwoQPolicy(config.policy.two_q)
+
+    decision = policy.reclaim(state, 3, ReclaimContext(step=5, launched_app="app-c"))
+
+    assert decision.victims[0].app_id == "app-a"

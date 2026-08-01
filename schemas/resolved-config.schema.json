@@ -1,0 +1,788 @@
+{
+  "$defs": {
+    "AccessSection": {
+      "additionalProperties": false,
+      "properties": {
+        "cold_access_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Cold Access Rate",
+          "type": "number"
+        },
+        "hot_access_rate": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Hot Access Rate",
+          "type": "number"
+        },
+        "pre_generate_access_trace": {
+          "title": "Pre Generate Access Trace",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hot_access_rate",
+        "cold_access_rate",
+        "pre_generate_access_trace"
+      ],
+      "title": "AccessSection",
+      "type": "object"
+    },
+    "AppProfileSection": {
+      "additionalProperties": false,
+      "properties": {
+        "frequency_hotness_correlation": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Frequency Hotness Correlation",
+          "type": "number"
+        },
+        "frequency_size_correlation": {
+          "maximum": 1,
+          "minimum": -1,
+          "title": "Frequency Size Correlation",
+          "type": "number"
+        },
+        "generation_mode": {
+          "const": "synthetic",
+          "title": "Generation Mode",
+          "type": "string"
+        },
+        "max_anon_growth_pages_per_second": {
+          "minimum": 0,
+          "title": "Max Anon Growth Pages Per Second",
+          "type": "number"
+        },
+        "max_anon_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Anon Hot Ratio",
+          "type": "number"
+        },
+        "max_file_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max File Hot Ratio",
+          "type": "number"
+        },
+        "max_file_pages": {
+          "minimum": 0,
+          "title": "Max File Pages",
+          "type": "integer"
+        },
+        "max_initial_anon_pages": {
+          "minimum": 0,
+          "title": "Max Initial Anon Pages",
+          "type": "integer"
+        },
+        "max_max_anon_pages": {
+          "minimum": 0,
+          "title": "Max Max Anon Pages",
+          "type": "integer"
+        },
+        "min_anon_growth_pages_per_second": {
+          "minimum": 0,
+          "title": "Min Anon Growth Pages Per Second",
+          "type": "number"
+        },
+        "min_anon_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Anon Hot Ratio",
+          "type": "number"
+        },
+        "min_file_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min File Hot Ratio",
+          "type": "number"
+        },
+        "min_file_pages": {
+          "minimum": 0,
+          "title": "Min File Pages",
+          "type": "integer"
+        },
+        "min_initial_anon_pages": {
+          "minimum": 0,
+          "title": "Min Initial Anon Pages",
+          "type": "integer"
+        },
+        "min_max_anon_pages": {
+          "minimum": 0,
+          "title": "Min Max Anon Pages",
+          "type": "integer"
+        },
+        "profile_scenario": {
+          "minLength": 1,
+          "title": "Profile Scenario",
+          "type": "string"
+        }
+      },
+      "required": [
+        "generation_mode",
+        "profile_scenario",
+        "min_file_pages",
+        "max_file_pages",
+        "min_initial_anon_pages",
+        "max_initial_anon_pages",
+        "min_max_anon_pages",
+        "max_max_anon_pages",
+        "min_anon_growth_pages_per_second",
+        "max_anon_growth_pages_per_second",
+        "min_file_hot_ratio",
+        "max_file_hot_ratio",
+        "min_anon_hot_ratio",
+        "max_anon_hot_ratio",
+        "frequency_size_correlation",
+        "frequency_hotness_correlation"
+      ],
+      "title": "AppProfileSection",
+      "type": "object"
+    },
+    "CostSection": {
+      "additionalProperties": false,
+      "properties": {
+        "anon_reclaim_cost_per_page": {
+          "minimum": 0,
+          "title": "Anon Reclaim Cost Per Page",
+          "type": "number"
+        },
+        "anon_refault_cost_per_page": {
+          "minimum": 0,
+          "title": "Anon Refault Cost Per Page",
+          "type": "number"
+        },
+        "app_selection_cost": {
+          "minimum": 0,
+          "title": "App Selection Cost",
+          "type": "number"
+        },
+        "file_reclaim_cost_per_page": {
+          "minimum": 0,
+          "title": "File Reclaim Cost Per Page",
+          "type": "number"
+        },
+        "file_refault_cost_per_page": {
+          "minimum": 0,
+          "title": "File Refault Cost Per Page",
+          "type": "number"
+        },
+        "page_scan_cost": {
+          "minimum": 0,
+          "title": "Page Scan Cost",
+          "type": "number"
+        },
+        "unit": {
+          "enum": [
+            "normalized",
+            "ms"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "whole_app_batch_cost_per_page": {
+          "minimum": 0,
+          "title": "Whole App Batch Cost Per Page",
+          "type": "number"
+        },
+        "whole_app_batch_fixed_cost": {
+          "minimum": 0,
+          "title": "Whole App Batch Fixed Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "unit",
+        "page_scan_cost",
+        "app_selection_cost",
+        "anon_reclaim_cost_per_page",
+        "file_reclaim_cost_per_page",
+        "anon_refault_cost_per_page",
+        "file_refault_cost_per_page",
+        "whole_app_batch_fixed_cost",
+        "whole_app_batch_cost_per_page"
+      ],
+      "title": "CostSection",
+      "type": "object"
+    },
+    "ExperimentSection": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "output_dir": {
+          "format": "path",
+          "title": "Output Dir",
+          "type": "string"
+        },
+        "policies": {
+          "items": {
+            "enum": [
+              "lru",
+              "perapp",
+              "2q",
+              "hierarchical",
+              "oracle-app",
+              "oracle-page"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Policies",
+          "type": "array"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "seed",
+        "output_dir",
+        "policies"
+      ],
+      "title": "ExperimentSection",
+      "type": "object"
+    },
+    "HierarchicalPolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "active_reclaim_order": {
+          "items": {
+            "enum": [
+              "anon_cold",
+              "file_cold",
+              "anon_hot",
+              "file_hot"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Active Reclaim Order",
+          "type": "array"
+        },
+        "allow_over_reclaim": {
+          "title": "Allow Over Reclaim",
+          "type": "boolean"
+        },
+        "inactive_reclaim_mode": {
+          "enum": [
+            "partial",
+            "whole_app"
+          ],
+          "title": "Inactive Reclaim Mode",
+          "type": "string"
+        }
+      },
+      "required": [
+        "inactive_reclaim_mode",
+        "active_reclaim_order",
+        "allow_over_reclaim"
+      ],
+      "title": "HierarchicalPolicySection",
+      "type": "object"
+    },
+    "LoggingSection": {
+      "additionalProperties": false,
+      "properties": {
+        "event_log_format": {
+          "const": "jsonl",
+          "title": "Event Log Format",
+          "type": "string"
+        },
+        "include_app_snapshots": {
+          "title": "Include App Snapshots",
+          "type": "boolean"
+        },
+        "include_page_group_details": {
+          "title": "Include Page Group Details",
+          "type": "boolean"
+        },
+        "snapshot_interval_events": {
+          "exclusiveMinimum": 0,
+          "title": "Snapshot Interval Events",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_log_format",
+        "include_app_snapshots",
+        "include_page_group_details",
+        "snapshot_interval_events"
+      ],
+      "title": "LoggingSection",
+      "type": "object"
+    },
+    "LruPolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "group_granularity_pages": {
+          "exclusiveMinimum": 0,
+          "title": "Group Granularity Pages",
+          "type": "integer"
+        },
+        "reference_aging_interval_events": {
+          "exclusiveMinimum": 0,
+          "title": "Reference Aging Interval Events",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "group_granularity_pages",
+        "reference_aging_interval_events"
+      ],
+      "title": "LruPolicySection",
+      "type": "object"
+    },
+    "MemoryBehaviorSection": {
+      "additionalProperties": false,
+      "properties": {
+        "anon_growth_enabled": {
+          "title": "Anon Growth Enabled",
+          "type": "boolean"
+        },
+        "file_size_fixed": {
+          "title": "File Size Fixed",
+          "type": "boolean"
+        },
+        "free_transient_pages_on_switch": {
+          "title": "Free Transient Pages On Switch",
+          "type": "boolean"
+        },
+        "new_anon_initial_class": {
+          "enum": [
+            "cold",
+            "hot"
+          ],
+          "title": "New Anon Initial Class",
+          "type": "string"
+        },
+        "transient_pages_enabled": {
+          "title": "Transient Pages Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file_size_fixed",
+        "anon_growth_enabled",
+        "new_anon_initial_class",
+        "transient_pages_enabled",
+        "free_transient_pages_on_switch"
+      ],
+      "title": "MemoryBehaviorSection",
+      "type": "object"
+    },
+    "OraclePolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_cost": {
+          "minimum": 0,
+          "title": "Decision Cost",
+          "type": "number"
+        },
+        "variant": {
+          "enum": [
+            "app",
+            "page"
+          ],
+          "title": "Variant",
+          "type": "string"
+        }
+      },
+      "required": [
+        "variant",
+        "decision_cost"
+      ],
+      "title": "OraclePolicySection",
+      "type": "object"
+    },
+    "PerAppPolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "frequency_weight": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Frequency Weight",
+          "type": "number"
+        },
+        "priority_strategy": {
+          "enum": [
+            "frequency",
+            "recency",
+            "frequency_recency",
+            "tier"
+          ],
+          "title": "Priority Strategy",
+          "type": "string"
+        },
+        "recency_weight": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Recency Weight",
+          "type": "number"
+        },
+        "reclaim_order": {
+          "items": {
+            "enum": [
+              "anon_cold",
+              "file_cold",
+              "anon_hot",
+              "file_hot"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Reclaim Order",
+          "type": "array"
+        }
+      },
+      "required": [
+        "priority_strategy",
+        "frequency_weight",
+        "recency_weight",
+        "reclaim_order"
+      ],
+      "title": "PerAppPolicySection",
+      "type": "object"
+    },
+    "PolicySections": {
+      "additionalProperties": false,
+      "properties": {
+        "2q": {
+          "$ref": "#/$defs/TwoQPolicySection"
+        },
+        "hierarchical": {
+          "$ref": "#/$defs/HierarchicalPolicySection"
+        },
+        "lru": {
+          "$ref": "#/$defs/LruPolicySection"
+        },
+        "oracle": {
+          "$ref": "#/$defs/OraclePolicySection"
+        },
+        "perapp": {
+          "$ref": "#/$defs/PerAppPolicySection"
+        }
+      },
+      "required": [
+        "lru",
+        "perapp",
+        "2q",
+        "hierarchical",
+        "oracle"
+      ],
+      "title": "PolicySections",
+      "type": "object"
+    },
+    "SweepSection": {
+      "additionalProperties": false,
+      "properties": {
+        "parameters": {
+          "additionalProperties": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Parameters",
+          "type": "object"
+        },
+        "repetitions": {
+          "exclusiveMinimum": 0,
+          "title": "Repetitions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "repetitions",
+        "parameters"
+      ],
+      "title": "SweepSection",
+      "type": "object"
+    },
+    "SystemSection": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity_pages": {
+          "exclusiveMinimum": 0,
+          "title": "Capacity Pages",
+          "type": "integer"
+        },
+        "high_watermark_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "High Watermark Ratio",
+          "type": "number"
+        },
+        "low_watermark_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Low Watermark Ratio",
+          "type": "number"
+        },
+        "page_size_bytes": {
+          "default": 4096,
+          "exclusiveMinimum": 0,
+          "title": "Page Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "capacity_pages",
+        "low_watermark_ratio",
+        "high_watermark_ratio"
+      ],
+      "title": "SystemSection",
+      "type": "object"
+    },
+    "TwoQPolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "demotion_after_events": {
+          "exclusiveMinimum": 0,
+          "title": "Demotion After Events",
+          "type": "integer"
+        },
+        "inactive_reclaim_mode": {
+          "enum": [
+            "partial",
+            "whole_app"
+          ],
+          "title": "Inactive Reclaim Mode",
+          "type": "string"
+        },
+        "promotion_required_reuses": {
+          "exclusiveMinimum": 0,
+          "title": "Promotion Required Reuses",
+          "type": "integer"
+        },
+        "promotion_window_events": {
+          "exclusiveMinimum": 0,
+          "title": "Promotion Window Events",
+          "type": "integer"
+        },
+        "reclaim_order": {
+          "items": {
+            "enum": [
+              "anon_cold",
+              "file_cold",
+              "anon_hot",
+              "file_hot"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Reclaim Order",
+          "type": "array"
+        }
+      },
+      "required": [
+        "promotion_required_reuses",
+        "promotion_window_events",
+        "demotion_after_events",
+        "inactive_reclaim_mode",
+        "reclaim_order"
+      ],
+      "title": "TwoQPolicySection",
+      "type": "object"
+    },
+    "VisualizationSection": {
+      "additionalProperties": false,
+      "properties": {
+        "default_policy": {
+          "enum": [
+            "lru",
+            "perapp",
+            "2q",
+            "hierarchical",
+            "oracle-app",
+            "oracle-page"
+          ],
+          "title": "Default Policy",
+          "type": "string"
+        },
+        "max_visible_apps": {
+          "exclusiveMinimum": 0,
+          "title": "Max Visible Apps",
+          "type": "integer"
+        },
+        "playback_events_per_second": {
+          "exclusiveMinimum": 0,
+          "title": "Playback Events Per Second",
+          "type": "number"
+        },
+        "show_cost_breakdown": {
+          "title": "Show Cost Breakdown",
+          "type": "boolean"
+        },
+        "show_evicted_memory": {
+          "title": "Show Evicted Memory",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "default_policy",
+        "playback_events_per_second",
+        "max_visible_apps",
+        "show_evicted_memory",
+        "show_cost_breakdown"
+      ],
+      "title": "VisualizationSection",
+      "type": "object"
+    },
+    "WorkloadSection": {
+      "additionalProperties": false,
+      "properties": {
+        "input_path": {
+          "format": "path",
+          "title": "Input Path",
+          "type": "string"
+        },
+        "max_events": {
+          "exclusiveMinimum": 0,
+          "title": "Max Events",
+          "type": "integer"
+        },
+        "session_duration_max_seconds": {
+          "minimum": 0,
+          "title": "Session Duration Max Seconds",
+          "type": "number"
+        },
+        "session_duration_mean_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Session Duration Mean Seconds",
+          "type": "number"
+        },
+        "session_duration_min_seconds": {
+          "minimum": 0,
+          "title": "Session Duration Min Seconds",
+          "type": "number"
+        },
+        "session_duration_model": {
+          "const": "lognormal",
+          "title": "Session Duration Model",
+          "type": "string"
+        },
+        "session_duration_sigma": {
+          "exclusiveMinimum": 0,
+          "title": "Session Duration Sigma",
+          "type": "number"
+        },
+        "source": {
+          "enum": [
+            "lsapp",
+            "synthetic"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "synthetic_app_count": {
+          "exclusiveMinimum": 0,
+          "title": "Synthetic App Count",
+          "type": "integer"
+        },
+        "synthetic_interarrival_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Synthetic Interarrival Seconds",
+          "type": "number"
+        },
+        "user_id": {
+          "minLength": 1,
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "input_path",
+        "user_id",
+        "max_events",
+        "synthetic_app_count",
+        "synthetic_interarrival_seconds",
+        "session_duration_model",
+        "session_duration_min_seconds",
+        "session_duration_max_seconds",
+        "session_duration_mean_seconds",
+        "session_duration_sigma"
+      ],
+      "title": "WorkloadSection",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "access": {
+      "$ref": "#/$defs/AccessSection"
+    },
+    "app_profile": {
+      "$ref": "#/$defs/AppProfileSection"
+    },
+    "cost": {
+      "$ref": "#/$defs/CostSection"
+    },
+    "experiment": {
+      "$ref": "#/$defs/ExperimentSection"
+    },
+    "logging": {
+      "$ref": "#/$defs/LoggingSection"
+    },
+    "memory_behavior": {
+      "$ref": "#/$defs/MemoryBehaviorSection"
+    },
+    "policy": {
+      "$ref": "#/$defs/PolicySections"
+    },
+    "sweep": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SweepSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "system": {
+      "$ref": "#/$defs/SystemSection"
+    },
+    "visualization": {
+      "$ref": "#/$defs/VisualizationSection"
+    },
+    "workload": {
+      "$ref": "#/$defs/WorkloadSection"
+    }
+  },
+  "required": [
+    "experiment",
+    "workload",
+    "system",
+    "app_profile",
+    "access",
+    "memory_behavior",
+    "cost",
+    "policy",
+    "logging",
+    "visualization"
+  ],
+  "title": "ExperimentConfig",
+  "type": "object"
+}

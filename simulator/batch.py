@@ -1,0 +1,95 @@
+"""Cartesian parameter sweep expansion and batch execution."""
+
+import csv
+import json
+from itertools import product
+from pathlib import Path
+from typing import Any
+
+from simulator.config import ExperimentConfig, load_config, make_run_id
+from simulator.runner import run_resolved_experiment
+
+
+def _set_path(data: dict[str, Any], dotted_path: str, value: object) -> None:
+    parts = dotted_path.split(".")
+    current = data
+    for part in parts[:-1]:
+        child = current.get(part)
+        if not isinstance(child, dict):
+            raise ValueError(f"unknown sweep parameter {dotted_path!r}")
+        current = child
+    leaf = parts[-1]
+    if leaf not in current:
+        raise ValueError(f"unknown sweep parameter {dotted_path!r}")
+    current[leaf] = value
+
+
+def expand_sweep(config: ExperimentConfig) -> tuple[ExperimentConfig, ...]:
+    """Expand every parameter combination and repetition into validated configs."""
+    if config.sweep is None:
+        raise ValueError("batch configuration requires a [sweep] section")
+    parameter_names = tuple(sorted(config.sweep.parameters))
+    value_sets = [config.sweep.parameters[name] for name in parameter_names]
+    if any(not values for values in value_sets):
+        raise ValueError("sweep parameter value lists must not be empty")
+    expanded: list[ExperimentConfig] = []
+    for values in product(*value_sets):
+        for repetition in range(config.sweep.repetitions):
+            data = config.model_dump(mode="python", by_alias=True)
+            for name, value in zip(parameter_names, values, strict=True):
+                _set_path(data, name, value)
+            data["experiment"]["seed"] = config.experiment.seed + repetition
+            data["experiment"]["output_dir"] = str(
+                config.experiment.output_dir / config.experiment.name
+            )
+            expanded.append(ExperimentConfig.model_validate(data))
+    return tuple(expanded)
+
+
+def run_batch(config_path: str | Path) -> Path:
+    """Execute a validated sweep and save its stable manifest."""
+    source_path = Path(config_path)
+    base = load_config(source_path)
+    configs = expand_sweep(base)
+    experiment_directory = base.experiment.output_dir / base.experiment.name
+    experiment_directory.mkdir(parents=True, exist_ok=True)
+    runs = []
+    for config in configs:
+        run_directory = run_resolved_experiment(config, source_path)
+        runs.append(
+            {
+                "run_id": make_run_id(config),
+                "seed": config.experiment.seed,
+                "directory": str(run_directory),
+                "config": config.model_dump(mode="json", by_alias=True),
+            }
+        )
+    manifest = {"experiment": base.experiment.name, "runs": runs}
+    manifest_path = experiment_directory / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    return manifest_path
+
+
+def summarize_runs(output_directory: str | Path) -> tuple[Path, Path]:
+    """Combine per-run policy summaries below an experiment directory."""
+    root = Path(output_directory)
+    rows: list[dict[str, object]] = []
+    for summary_path in sorted(root.glob("*/metrics/summary.json")):
+        run_id = summary_path.parents[1].name
+        entries = json.loads(summary_path.read_text(encoding="utf-8"))
+        for entry in entries:
+            rows.append({"run_id": run_id, **entry})
+    if not rows:
+        raise ValueError(f"no run summaries found below {root}")
+    json_path = root / "summary.json"
+    csv_path = root / "summary.csv"
+    json_path.write_text(
+        json.dumps(rows, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    with csv_path.open("w", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    return json_path, csv_path

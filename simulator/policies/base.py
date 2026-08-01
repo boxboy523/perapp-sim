@@ -1,0 +1,86 @@
+"""Common reclaim policy contract and decision values."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Protocol
+
+from simulator.model import SimulationState
+from simulator.workload import LaunchAccessEvent
+
+GROUPS = ("anon_cold", "file_cold", "anon_hot", "file_hot")
+
+
+@dataclass(frozen=True)
+class ReclaimContext:
+    step: int
+    launched_app: str
+
+
+@dataclass(frozen=True)
+class Victim:
+    app_id: str
+    memory_class: str
+    pages: int
+    whole_app_batch: bool = False
+
+
+@dataclass(frozen=True)
+class ReclaimDecision:
+    target_pages: int
+    scanned_pages: int
+    victims: tuple[Victim, ...]
+    selection_cost: float | None = None
+
+    @property
+    def reclaimed_pages(self) -> int:
+        return sum(victim.pages for victim in self.victims)
+
+    @property
+    def over_reclaim_pages(self) -> int:
+        return max(0, self.reclaimed_pages - self.target_pages)
+
+
+class ReclaimPolicy(Protocol):
+    name: str
+
+    def prepare(self, events: tuple[LaunchAccessEvent, ...]) -> None: ...
+
+    def reclaim(
+        self,
+        state: SimulationState,
+        target_pages: int,
+        context: ReclaimContext,
+    ) -> ReclaimDecision: ...
+
+    def on_launch(self, state: SimulationState, event: LaunchAccessEvent) -> None: ...
+
+
+class PolicyBase:
+    """No-op lifecycle hooks for online policies."""
+
+    def prepare(self, events: tuple[LaunchAccessEvent, ...]) -> None:
+        del events
+
+    def on_launch(self, state: SimulationState, event: LaunchAccessEvent) -> None:
+        del state, event
+
+
+def partial_reclaim(
+    state: SimulationState,
+    target_pages: int,
+    ordered_groups: Sequence[tuple[str, str]],
+) -> ReclaimDecision:
+    """Build a partial page-group decision in the supplied victim order."""
+    remaining = target_pages
+    scanned = 0
+    victims: list[Victim] = []
+    for app_id, memory_class in ordered_groups:
+        resident = getattr(state.apps[app_id], f"resident_{memory_class}")
+        pages = min(resident, remaining)
+        scanned += pages
+        if pages:
+            victims.append(Victim(app_id, memory_class, pages))
+            remaining -= pages
+        if remaining == 0:
+            return ReclaimDecision(target_pages, scanned, tuple(victims))
+    raise MemoryError(f"unable to reclaim target of {target_pages} pages")

@@ -1,0 +1,11 @@
+extends = "default.toml"
+
+[experiment]
+name = "quick-policy-comparison"
+
+[workload]
+max_events = 50
+synthetic_app_count = 5
+
+[logging]
+snapshot_interval_events = 1
