@@ -115,6 +115,12 @@ into one launch trace per user:
 ./scripts/run-lsapp.sh
 ```
 
+Select a user and the maximum number of `Opened` events without editing the config:
+
+```sh
+./scripts/run-lsapp.sh --user 10 --events 1000
+```
+
 The script enters `nix develop`, checks out the pinned LSApp commit, verifies the
 dataset checksum, preprocesses it, and runs `configs/lsapp.toml`. The equivalent
 manual commands are:
