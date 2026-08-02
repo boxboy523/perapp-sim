@@ -92,20 +92,27 @@ def test_perapp_reclaims_other_apps_cold_before_low_priority_hot() -> None:
     assert decision.victims[0].memory_class == "file_cold"
 
 
-def test_perapp_old_first_reclaims_old_apps_hot_before_newer_apps_cold() -> None:
+def test_perapp_old_first_changes_only_reclaim_nesting() -> None:
     state = state_with_resident_apps()
-    state.apps["app-a"].resident_file_cold = 0
-    state.apps["app-a"].evicted_file_cold = 5
+    state.apps["app-a"].launches = 10
     state.apps["app-a"].last_launch_step = 1
+    state.apps["app-b"].resident_file_cold = 0
+    state.apps["app-b"].evicted_file_cold = 5
+    state.apps["app-b"].launches = 0
     state.apps["app-b"].last_launch_step = 9
     config = load_config("configs/default.toml")
 
-    decision = PerAppOldFirstPolicy(config.policy.perapp_old_first).reclaim(
+    cold_first = PerAppPolicy(config.policy.perapp).reclaim(
+        state, 3, ReclaimContext(step=10, launched_app="app-c")
+    )
+    app_first = PerAppOldFirstPolicy(config.policy.perapp).reclaim(
         state, 3, ReclaimContext(step=10, launched_app="app-c")
     )
 
-    assert decision.victims[0].app_id == "app-a"
-    assert decision.victims[0].memory_class == "file_hot"
+    assert cold_first.victims[0].app_id == "app-a"
+    assert cold_first.victims[0].memory_class == "file_cold"
+    assert app_first.victims[0].app_id == "app-b"
+    assert app_first.victims[0].memory_class == "file_hot"
 
 
 def test_oracle_app_selects_app_used_farthest_in_future() -> None:
@@ -225,7 +232,7 @@ def test_two_q_old_first_reclaims_inactive_hot_before_active_cold() -> None:
     state.apps["app-b"].queue_state = "active"
     state.apps["app-b"].last_launch_step = 9
 
-    decision = TwoQOldFirstPolicy(config.policy.two_q_old_first).reclaim(
+    decision = TwoQOldFirstPolicy(config.policy.two_q).reclaim(
         state, 3, ReclaimContext(step=10, launched_app="app-c")
     )
 

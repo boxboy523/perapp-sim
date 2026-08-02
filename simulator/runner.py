@@ -125,11 +125,11 @@ def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -
         elif policy_name == "perapp":
             policy = PerAppPolicy(config.policy.perapp)
         elif policy_name == "perapp-old-first":
-            policy = PerAppOldFirstPolicy(config.policy.perapp_old_first)
+            policy = PerAppOldFirstPolicy(config.policy.perapp)
         elif policy_name == "2q":
             policy = TwoQPolicy(config.policy.two_q)
         elif policy_name == "2q-old-first":
-            policy = TwoQOldFirstPolicy(config.policy.two_q_old_first)
+            policy = TwoQOldFirstPolicy(config.policy.two_q)
         elif policy_name == "hierarchical":
             policy = HierarchicalPolicy(config.policy.hierarchical, config.policy.two_q)
         elif policy_name == "oracle-app":

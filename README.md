@@ -79,8 +79,8 @@ python scripts/generate-config-schema.py
 ## Minimal simulator
 
 The simulator generates deterministic synthetic app profiles and one shared
-launch-access trace, runs Global segment-CLOCK, cold-first and old-app-first PerApp,
-cold-first and old-app-first App-level 2Q, Hierarchical reclaim, and an offline
+launch-access trace, runs Global segment-CLOCK, cold-first and app-first PerApp,
+cold-first and app-first App-level 2Q, Hierarchical reclaim, and an offline
 Oracle-Page policy on independent memory states,
 and writes JSONL event logs:
 
@@ -94,9 +94,10 @@ as aggregate hot/cold file/anonymous page counts. Global LRU is a CLOCK/second-c
 approximation over fixed-size segments; it does not allocate one object per page.
 PerApp and 2Q exhaust cold memory classes across candidate apps before considering
 hot memory. Cold accesses conservatively refault evicted pages first.
-PerApp-Old-First instead exhausts the least recently launched app from cold to hot
-before moving to the next app, making the app-first/cold-first tradeoff explicit.
-2Q-Old-First applies the same app-first ordering after inactive/active queue ordering.
+PerApp-Old-First uses the exact same frequency/recency score, but exhausts the
+selected app from cold to hot before moving to the next app. Thus only reclaim
+nesting differs. 2Q-Old-First likewise shares all 2Q transition parameters and the
+same queue/app ordering; only the memory-class/app nesting is reversed.
 
 Oracle-App uses future launches only as an offline
 lower-bound policy; online policies never receive them. Both Oracle-App and
@@ -105,6 +106,141 @@ page-group granularity rather than allocating individual page objects.
 
 Latency values use the configured unit. The defaults are synthetic `normalized`
 units and must not be interpreted as measured milliseconds.
+
+## Reclaim policies
+
+Every policy receives the same pre-generated access event and reclaim target. For a
+launch, the engine first computes:
+
+```text
+required = file_refault + anon_refault + new_anon
+expected_free = free_before - required
+
+if expected_free < low_watermark:
+    target = high_watermark - expected_free
+else:
+    target = 0
+```
+
+Policies only select ordered victims. The shared engine applies those victims,
+calculates costs, performs refault and allocation, and validates page conservation.
+
+### Global CLOCK (`lru`)
+
+All resident page segments share one circular clock. Access sets a segment's
+reference bit `R = 1`. Reclaim advances the hand and applies second chance:
+
+```text
+R = 1  → clear R and skip
+R = 0  → reclaim segment
+```
+
+Frequently accessed hot segments are therefore likely to survive, but the policy
+does not directly inspect the configured hot/cold label. This is a fixed-size
+segment approximation of page LRU.
+
+### PerApp cold-first (`perapp`)
+
+The online app priority combines normalized launch frequency and recency:
+
+```text
+frequency(a) = launches(a) / max_candidate_launches
+recency(a)   = 1 / max(1, current_step - last_launch_step(a))
+
+priority(a) = frequency_weight × frequency(a)
+            + recency_weight   × recency(a)
+```
+
+Lower scores are reclaimed first. The default weights are `0.5` and `0.5`. Victim
+iteration is memory-class first, then app priority:
+
+```text
+anon_cold across apps
+→ file_cold across apps
+→ anon_hot across apps
+→ file_hot across apps
+```
+
+Thus a higher-priority app's cold memory can be reclaimed before a lower-priority
+app's hot memory.
+
+### PerApp app-first (`perapp-old-first`)
+
+This policy uses exactly the same priority equation, weights, trace, and reclaim
+class order as `perapp`. Only the loop nesting changes:
+
+```text
+for app in ascending priority:
+    anon_cold → file_cold → anon_hot → file_hot
+```
+
+It can reclaim hot memory from the selected app before considering cold memory in
+the next app. The retained command name is `perapp-old-first`, but it is an
+app-priority-first policy rather than a pure-recency policy.
+
+### App-level 2Q cold-first (`2q`)
+
+Apps begin in the inactive queue. An app is promoted after enough reuses inside the
+promotion window and demoted after remaining unused for the configured threshold:
+
+```text
+reuses_in_window(a, W) >= promotion_required_reuses  → active
+current_step - last_launch_step(a) >= D              → inactive
+```
+
+Reclaim checks memory classes globally. Within each class, inactive apps precede
+active apps, and older apps precede newer apps:
+
+```text
+memory class → inactive/active queue → oldest app
+```
+
+### App-level 2Q app-first (`2q-old-first`)
+
+This shares all transition parameters and queue state with `2q`. Only victim-loop
+nesting changes:
+
+```text
+inactive apps oldest-first
+→ active apps oldest-first
+→ selected app's cold-to-hot classes
+```
+
+This isolates the effect of app-first versus global cold-first reclaim.
+
+### Hierarchical reclaim (`hierarchical`)
+
+Hierarchical reclaim uses the same 2Q active/inactive classification:
+
+```text
+inactive app whole-memory batches
+→ active apps' cold classes
+→ active apps' hot classes
+```
+
+For an inactive app with resident footprint `M` and remaining target `T`, the whole
+app is reclaimed even when `M > T`:
+
+```text
+over_reclaim = max(0, actual_reclaimed - target)
+```
+
+This trades potentially cheaper batch reclaim for over-reclaim and later refaults.
+
+### Offline oracles (`oracle-app`, `oracle-page`)
+
+The oracles know the future shared access trace. Oracle-App reclaims the app whose
+next launch is farthest away, while Oracle-Page applies the same rule to page groups:
+
+```text
+oracle-app victim  = argmax_a next_launch_step(a)
+oracle-page victim = argmax_g next_access_step(g)
+
+next use = ∞  when the app or group is never accessed again
+```
+
+They are offline lower bounds for comparison, not implementable online policies.
+The default comparison enables `oracle-page`.
 
 ## LSApp input
 

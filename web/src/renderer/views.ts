@@ -222,7 +222,7 @@ const policyDescriptions: Record<string, string> = {
   perapp:
     "Cold classes are exhausted globally first; within each class, lower frequency/recency priority apps are selected first.",
   "perapp-old-first":
-    "The least recently launched app is selected first, then that app is reclaimed cold-to-hot before moving to another app.",
+    "The same frequency/recency priority as PerApp selects an app first; that app is reclaimed cold-to-hot before moving on.",
   "2q": "Cold classes are exhausted first. Within each class, inactive queue apps precede active queue apps.",
   "2q-old-first":
     "Inactive then active queue order selects the oldest app first; that app is reclaimed cold-to-hot before moving on.",

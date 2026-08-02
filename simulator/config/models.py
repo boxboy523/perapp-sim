@@ -165,13 +165,7 @@ class OraclePolicySection(ConfigModel):
 class PolicySections(ConfigModel):
     lru: LruPolicySection
     perapp: PerAppPolicySection
-    perapp_old_first: PerAppPolicySection = Field(
-        alias="perapp-old-first", serialization_alias="perapp-old-first"
-    )
     two_q: TwoQPolicySection = Field(alias="2q", serialization_alias="2q")
-    two_q_old_first: TwoQPolicySection = Field(
-        alias="2q-old-first", serialization_alias="2q-old-first"
-    )
     hierarchical: HierarchicalPolicySection
     oracle: OraclePolicySection
 
@@ -261,9 +255,6 @@ class ExperimentConfig(ConfigModel):
                 "app profile assignments reference unknown patterns: "
                 + ", ".join(sorted(missing_patterns))
             )
-
-        if self.policy.perapp_old_first.priority_strategy != "recency":
-            raise ValueError("perapp-old-first priority_strategy must be recency")
 
         workload = self.workload
         if (

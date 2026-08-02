@@ -530,9 +530,6 @@
         "2q": {
           "$ref": "#/$defs/TwoQPolicySection"
         },
-        "2q-old-first": {
-          "$ref": "#/$defs/TwoQPolicySection"
-        },
         "hierarchical": {
           "$ref": "#/$defs/HierarchicalPolicySection"
         },
@@ -544,17 +541,12 @@
         },
         "perapp": {
           "$ref": "#/$defs/PerAppPolicySection"
-        },
-        "perapp-old-first": {
-          "$ref": "#/$defs/PerAppPolicySection"
         }
       },
       "required": [
         "lru",
         "perapp",
-        "perapp-old-first",
         "2q",
-        "2q-old-first",
         "hierarchical",
         "oracle"
       ],

@@ -129,15 +129,6 @@ def test_rejects_unknown_policy(raw_config: dict[str, Any]) -> None:
         validate(raw_config)
 
 
-def test_old_first_policy_requires_recency_priority(
-    raw_config: dict[str, Any],
-) -> None:
-    raw_config["policy"]["perapp-old-first"]["priority_strategy"] = "frequency"
-
-    with pytest.raises(ValidationError, match="must be recency"):
-        validate(raw_config)
-
-
 @pytest.mark.parametrize(
     ("mode", "allow_over_reclaim"),
     [("whole_app", False), ("partial", True)],
