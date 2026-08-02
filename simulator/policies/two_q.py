@@ -21,6 +21,16 @@ class TwoQPolicy(AppQueuePolicyBase):
     def reclaim(
         self, state: SimulationState, target_pages: int, context: ReclaimContext
     ) -> ReclaimDecision:
+        return self._reclaim(state, target_pages, context, app_first=False)
+
+    def _reclaim(
+        self,
+        state: SimulationState,
+        target_pages: int,
+        context: ReclaimContext,
+        *,
+        app_first: bool,
+    ) -> ReclaimDecision:
         inactive = queue_order(state, "inactive", context.launched_app)
         active = queue_order(state, "active", context.launched_app)
         if self.config.inactive_reclaim_mode == "whole_app":
@@ -30,11 +40,18 @@ class TwoQPolicy(AppQueuePolicyBase):
             victims = [Victim(*item, whole_app_batch=True) for item in selected]
             if reclaimed >= target_pages:
                 return ReclaimDecision(target_pages, scanned, tuple(victims))
-            remaining_groups = [
-                (app_id, memory_class)
-                for memory_class in self.config.reclaim_order
-                for app_id in active
-            ]
+            if app_first:
+                remaining_groups = [
+                    (app_id, memory_class)
+                    for app_id in active
+                    for memory_class in self.config.reclaim_order
+                ]
+            else:
+                remaining_groups = [
+                    (app_id, memory_class)
+                    for memory_class in self.config.reclaim_order
+                    for app_id in active
+                ]
             tail = partial_reclaim(state, target_pages - reclaimed, remaining_groups)
             return ReclaimDecision(
                 target_pages,
@@ -42,9 +59,27 @@ class TwoQPolicy(AppQueuePolicyBase):
                 tuple(victims) + tail.victims,
             )
 
-        groups = [
-            (app_id, memory_class)
-            for memory_class in self.config.reclaim_order
-            for app_id in inactive + active
-        ]
+        if app_first:
+            groups = [
+                (app_id, memory_class)
+                for app_id in inactive + active
+                for memory_class in self.config.reclaim_order
+            ]
+        else:
+            groups = [
+                (app_id, memory_class)
+                for memory_class in self.config.reclaim_order
+                for app_id in inactive + active
+            ]
         return partial_reclaim(state, target_pages, groups)
+
+
+class TwoQOldFirstPolicy(TwoQPolicy):
+    """Choose the oldest app in queue order before its memory class."""
+
+    name = "2q-old-first"
+
+    def reclaim(
+        self, state: SimulationState, target_pages: int, context: ReclaimContext
+    ) -> ReclaimDecision:
+        return self._reclaim(state, target_pages, context, app_first=True)

@@ -1,10 +1,12 @@
 {
   "config": "resolved-config.json",
   "events": [
+    "2q-old-first.jsonl",
     "2q.jsonl",
     "hierarchical.jsonl",
     "lru.jsonl",
     "oracle-page.jsonl",
+    "perapp-old-first.jsonl",
     "perapp.jsonl"
   ]
 }

@@ -10,8 +10,8 @@ from simulator.policies.baseline import BaselineReclaimer
 from simulator.policies.hierarchical import HierarchicalPolicy
 from simulator.policies.lru import GlobalLruPolicy
 from simulator.policies.oracle import OracleAppPolicy, OraclePagePolicy
-from simulator.policies.perapp import PerAppPolicy
-from simulator.policies.two_q import TwoQPolicy
+from simulator.policies.perapp import PerAppOldFirstPolicy, PerAppPolicy
+from simulator.policies.two_q import TwoQOldFirstPolicy, TwoQPolicy
 
 __all__ = [
     "BaselineReclaimer",
@@ -20,7 +20,9 @@ __all__ = [
     "OracleAppPolicy",
     "OraclePagePolicy",
     "PerAppPolicy",
+    "PerAppOldFirstPolicy",
     "TwoQPolicy",
+    "TwoQOldFirstPolicy",
     "ReclaimContext",
     "ReclaimDecision",
     "ReclaimPolicy",

@@ -10,7 +10,16 @@ PositiveInt = Annotated[int, Field(gt=0)]
 NonNegativeFloat = Annotated[float, Field(ge=0)]
 PositiveFloat = Annotated[float, Field(gt=0)]
 Ratio = Annotated[float, Field(ge=0, le=1)]
-PolicyName = Literal["lru", "perapp", "2q", "hierarchical", "oracle-app", "oracle-page"]
+PolicyName = Literal[
+    "lru",
+    "perapp",
+    "perapp-old-first",
+    "2q",
+    "2q-old-first",
+    "hierarchical",
+    "oracle-app",
+    "oracle-page",
+]
 MemoryClass = Literal["anon_cold", "file_cold", "anon_hot", "file_hot"]
 
 
@@ -156,7 +165,13 @@ class OraclePolicySection(ConfigModel):
 class PolicySections(ConfigModel):
     lru: LruPolicySection
     perapp: PerAppPolicySection
+    perapp_old_first: PerAppPolicySection = Field(
+        alias="perapp-old-first", serialization_alias="perapp-old-first"
+    )
     two_q: TwoQPolicySection = Field(alias="2q", serialization_alias="2q")
+    two_q_old_first: TwoQPolicySection = Field(
+        alias="2q-old-first", serialization_alias="2q-old-first"
+    )
     hierarchical: HierarchicalPolicySection
     oracle: OraclePolicySection
 
@@ -246,6 +261,9 @@ class ExperimentConfig(ConfigModel):
                 "app profile assignments reference unknown patterns: "
                 + ", ".join(sorted(missing_patterns))
             )
+
+        if self.policy.perapp_old_first.priority_strategy != "recency":
+            raise ValueError("perapp-old-first priority_strategy must be recency")
 
         workload = self.workload
         if (

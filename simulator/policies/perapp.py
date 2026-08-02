@@ -51,3 +51,28 @@ class PerAppPolicy(PolicyBase):
             for app_id in app_ids
         ]
         return partial_reclaim(state, target_pages, groups)
+
+
+class PerAppOldFirstPolicy(PerAppPolicy):
+    """Select the oldest app before considering its hot/cold classes."""
+
+    name = "perapp-old-first"
+
+    def reclaim(
+        self, state: SimulationState, target_pages: int, context: ReclaimContext
+    ) -> ReclaimDecision:
+        candidates = [
+            app
+            for app in state.apps.values()
+            if app.profile.app_id != context.launched_app and app.resident_pages > 0
+        ]
+        app_ids = sorted(
+            (app.profile.app_id for app in candidates),
+            key=lambda app_id: (state.apps[app_id].last_launch_step, app_id),
+        )
+        groups = [
+            (app_id, memory_class)
+            for app_id in app_ids
+            for memory_class in self.config.reclaim_order
+        ]
+        return partial_reclaim(state, target_pages, groups)

@@ -79,8 +79,9 @@ python scripts/generate-config-schema.py
 ## Minimal simulator
 
 The simulator generates deterministic synthetic app profiles and one shared
-launch-access trace, runs Global segment-CLOCK, online PerApp priority, App-level 2Q,
-Hierarchical reclaim, and an offline Oracle-Page policy on independent memory states,
+launch-access trace, runs Global segment-CLOCK, cold-first and old-app-first PerApp,
+cold-first and old-app-first App-level 2Q, Hierarchical reclaim, and an offline
+Oracle-Page policy on independent memory states,
 and writes JSONL event logs:
 
 ```sh
@@ -93,6 +94,9 @@ as aggregate hot/cold file/anonymous page counts. Global LRU is a CLOCK/second-c
 approximation over fixed-size segments; it does not allocate one object per page.
 PerApp and 2Q exhaust cold memory classes across candidate apps before considering
 hot memory. Cold accesses conservatively refault evicted pages first.
+PerApp-Old-First instead exhausts the least recently launched app from cold to hot
+before moving to the next app, making the app-first/cold-first tradeoff explicit.
+2Q-Old-First applies the same app-first ordering after inactive/active queue ordering.
 
 Oracle-App uses future launches only as an offline
 lower-bound policy; online policies never receive them. Both Oracle-App and
@@ -204,7 +208,7 @@ or the playground command line:
 next [n]
 prev [n]
 goto <step>
-policy <lru|perapp|2q|hierarchical|oracle-page>
+policy <lru|perapp|perapp-old-first|2q|2q-old-first|hierarchical|oracle-page>
 play [speed]
 pause
 reset

@@ -55,7 +55,9 @@ def test_run_writes_reproducible_event_log(tmp_path: Path) -> None:
     assert {item["policy"] for item in metrics} == {
         "lru",
         "perapp",
+        "perapp-old-first",
         "2q",
+        "2q-old-first",
         "hierarchical",
         "oracle-page",
     }

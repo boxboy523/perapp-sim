@@ -221,7 +221,11 @@ const policyDescriptions: Record<string, string> = {
   lru: "Global CLOCK scans fixed-size segments. Referenced segments get a second chance; unreferenced segments become victims.",
   perapp:
     "Cold classes are exhausted globally first; within each class, lower frequency/recency priority apps are selected first.",
+  "perapp-old-first":
+    "The least recently launched app is selected first, then that app is reclaimed cold-to-hot before moving to another app.",
   "2q": "Cold classes are exhausted first. Within each class, inactive queue apps precede active queue apps.",
+  "2q-old-first":
+    "Inactive then active queue order selects the oldest app first; that app is reclaimed cold-to-hot before moving on.",
   hierarchical:
     "Inactive apps are reclaimed as whole-app batches. Only after that are active apps reclaimed cold-first.",
   "oracle-page":
@@ -377,7 +381,15 @@ export function renderGraph(
   const margin = { top: 42, right: 20, bottom: 34, left: 64 };
   const plotWidth = width - margin.left - margin.right;
   const plotHeight = height - margin.top - margin.bottom;
-  const colors = ["#5fe0bf", "#48cae4", "#f9c74f", "#f9844a", "#b388eb"];
+  const colors = [
+    "#5fe0bf",
+    "#48cae4",
+    "#f9c74f",
+    "#f9844a",
+    "#b388eb",
+    "#ff6b6b",
+    "#8bd450",
+  ];
   const visible = [...logs.entries()].map(
     ([policy, events]) => [policy, events.slice(0, step + 1)] as const,
   );
