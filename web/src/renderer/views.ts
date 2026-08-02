@@ -7,7 +7,6 @@ const memoryClasses: MemoryClass[] = [
   "anon_hot",
   "anon_cold",
 ];
-
 function svgElement<K extends keyof SVGElementTagNameMap>(
   name: K,
   attributes: Record<string, string>,
@@ -357,7 +356,14 @@ export function renderSequence(
     item.textContent = "No victim at this step.";
     victims.append(item);
   }
-  container.append(explanation, flow, victims);
+  const victimLog = document.createElement("details");
+  victimLog.className = "victim-log";
+  const victimSummary = document.createElement("summary");
+  victimSummary.textContent = event.reclaim.triggered
+    ? `Victim log · ${event.reclaim.victims.length} groups · ${event.reclaim.actual_pages} pages`
+    : "Victim log · no reclaim";
+  victimLog.append(victimSummary, victims);
+  container.append(explanation, flow, victimLog);
 }
 
 export function renderGraph(
@@ -367,7 +373,11 @@ export function renderGraph(
 ): void {
   svg.replaceChildren();
   const width = 900;
-  const height = 220;
+  const height = 260;
+  const margin = { top: 42, right: 20, bottom: 34, left: 64 };
+  const plotWidth = width - margin.left - margin.right;
+  const plotHeight = height - margin.top - margin.bottom;
+  const colors = ["#5fe0bf", "#48cae4", "#f9c74f", "#f9844a", "#b388eb"];
   const visible = [...logs.entries()].map(
     ([policy, events]) => [policy, events.slice(0, step + 1)] as const,
   );
@@ -377,26 +387,91 @@ export function renderGraph(
       events.map((event) => event.cumulative.latency),
     ),
   );
+  for (let tick = 0; tick <= 4; tick += 1) {
+    const ratio = tick / 4;
+    const y = margin.top + plotHeight * (1 - ratio);
+    svg.append(
+      svgElement("line", {
+        x1: String(margin.left),
+        x2: String(width - margin.right),
+        y1: String(y),
+        y2: String(y),
+        class: "chart-grid",
+      }),
+    );
+    const label = svgElement("text", {
+      x: String(margin.left - 8),
+      y: String(y + 4),
+      class: "chart-tick",
+      "text-anchor": "end",
+    });
+    label.textContent = (maximum * ratio).toFixed(0);
+    svg.append(label);
+  }
+  svg.append(
+    svgElement("line", {
+      x1: String(margin.left),
+      x2: String(margin.left),
+      y1: String(margin.top),
+      y2: String(height - margin.bottom),
+      class: "chart-axis",
+    }),
+    svgElement("line", {
+      x1: String(margin.left),
+      x2: String(width - margin.right),
+      y1: String(height - margin.bottom),
+      y2: String(height - margin.bottom),
+      class: "chart-axis",
+    }),
+  );
   visible.forEach(([policy, events], index) => {
     if (events.length === 0) return;
+    const color = colors[index % colors.length] ?? "#5fe0bf";
     const points = events.map((event, pointIndex) => {
-      const x =
-        events.length === 1 ? 0 : (pointIndex / Math.max(1, step)) * width;
-      const y = height - (event.cumulative.latency / maximum) * (height - 20);
+      const x = margin.left + (pointIndex / Math.max(1, step)) * plotWidth;
+      const y =
+        margin.top + plotHeight * (1 - event.cumulative.latency / maximum);
       return `${x},${y}`;
     });
     const line = svgElement("polyline", {
       points: points.join(" "),
-      class: `chart-line color-${index % 6}`,
+      class: "chart-line",
+      stroke: color,
+    });
+    const last = events.at(-1);
+    const lastX =
+      margin.left + ((events.length - 1) / Math.max(1, step)) * plotWidth;
+    const lastY =
+      margin.top + plotHeight * (1 - (last?.cumulative.latency ?? 0) / maximum);
+    const endpoint = svgElement("circle", {
+      cx: String(lastX),
+      cy: String(lastY),
+      r: "3",
+      fill: color,
     });
     const label = svgElement("text", {
-      x: "8",
-      y: String(18 + index * 18),
-      class: `chart-label color-${index % 6}`,
+      x: String(margin.left + index * 145),
+      y: "22",
+      class: "chart-label",
+      fill: color,
     });
     label.textContent = policy;
-    svg.append(line, label);
+    svg.append(line, endpoint, label);
   });
+  const firstStep = svgElement("text", {
+    x: String(margin.left),
+    y: String(height - 10),
+    class: "chart-tick",
+  });
+  firstStep.textContent = "step 1";
+  const lastStep = svgElement("text", {
+    x: String(width - margin.right),
+    y: String(height - 10),
+    class: "chart-tick",
+    "text-anchor": "end",
+  });
+  lastStep.textContent = `step ${step + 1}`;
+  svg.append(firstStep, lastStep);
 }
 
 export function eventSummary(

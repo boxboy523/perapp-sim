@@ -1,0 +1,90 @@
+extends = "default.toml"
+
+[experiment]
+name = "lsapp-user-0"
+
+[workload]
+source = "lsapp"
+input_path = "data/processed/lsapp"
+user_id = "0"
+max_events = 500
+lsapp_event_types = ["Opened"]
+
+[system]
+capacity_pages = 250_000
+
+# Illustrative synthetic memory patterns. These are not measurements from LSApp;
+# LSApp supplies only app usage events.
+[app_profile.patterns.google_chrome]
+file_pages = 90_000
+initial_anon_pages = 24_000
+max_anon_pages = 120_000
+anon_growth_pages_per_second = 24.0
+file_hot_ratio = 0.35
+anon_hot_ratio = 0.40
+
+[app_profile.patterns.google]
+file_pages = 65_000
+initial_anon_pages = 18_000
+max_anon_pages = 80_000
+anon_growth_pages_per_second = 14.0
+file_hot_ratio = 0.32
+anon_hot_ratio = 0.35
+
+[app_profile.patterns.gmail]
+file_pages = 42_000
+initial_anon_pages = 16_000
+max_anon_pages = 65_000
+anon_growth_pages_per_second = 9.0
+file_hot_ratio = 0.28
+anon_hot_ratio = 0.32
+
+[app_profile.patterns.messages]
+file_pages = 34_000
+initial_anon_pages = 13_000
+max_anon_pages = 52_000
+anon_growth_pages_per_second = 6.0
+file_hot_ratio = 0.34
+anon_hot_ratio = 0.36
+
+[app_profile.patterns.instagram]
+file_pages = 78_000
+initial_anon_pages = 32_000
+max_anon_pages = 150_000
+anon_growth_pages_per_second = 30.0
+file_hot_ratio = 0.42
+anon_hot_ratio = 0.45
+
+[app_profile.patterns.minesweeper]
+file_pages = 28_000
+initial_anon_pages = 20_000
+max_anon_pages = 55_000
+anon_growth_pages_per_second = 7.0
+file_hot_ratio = 0.50
+anon_hot_ratio = 0.45
+
+[app_profile.patterns.clock]
+file_pages = 14_000
+initial_anon_pages = 6_000
+max_anon_pages = 20_000
+anon_growth_pages_per_second = 2.0
+file_hot_ratio = 0.45
+anon_hot_ratio = 0.40
+
+[app_profile.patterns.phone]
+file_pages = 24_000
+initial_anon_pages = 10_000
+max_anon_pages = 35_000
+anon_growth_pages_per_second = 4.0
+file_hot_ratio = 0.40
+anon_hot_ratio = 0.38
+
+[app_profile.app_patterns]
+"Google Chrome" = "google_chrome"
+"Google" = "google"
+"Gmail" = "gmail"
+"Messages" = "messages"
+"Instagram" = "instagram"
+"Minesweeper Classic (Mines)" = "minesweeper"
+"Clock" = "clock"
+"Phone" = "phone"

@@ -24,7 +24,7 @@ export class Dashboard {
       <section class="panel"><h2>Policy sequence</h2><div id="sequence"></div></section>
       <section class="panel"><h2>Application memory</h2><div class="legend"><span><i class="file_hot"></i>File Hot</span><span><i class="anon_hot"></i>Anon Hot</span><span><i class="file_cold"></i>File Cold</span><span><i class="anon_cold"></i>Anon Cold</span><span><i class="nonresident">×</i>Nonresident</span><span><i class="access-outline"></i>Accessed segment</span><span><i class="reclaim-outline"></i>Evicted this step</span></div><div id="apps" class="apps"></div></section>
       <section class="split"><article class="panel"><h2>Event detail</h2><pre id="detail">No event loaded.</pre></article><article class="panel"><h2>Same-step comparison</h2><div id="comparison"></div></article></section>
-      <section class="panel"><h2>Cumulative latency</h2><svg id="graph" viewBox="0 0 900 220"></svg></section>
+      <section class="panel"><h2>Cumulative latency</h2><svg id="graph" viewBox="0 0 900 260"></svg></section>
       <details class="panel"><summary>Resolved configuration</summary><pre id="config">No config loaded.</pre></details>`;
     this.bind();
     void this.loadPlayground();

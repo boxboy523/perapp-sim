@@ -9,6 +9,7 @@ source = "synthetic"
 input_path = "data/processed/lsapp"
 user_id = "user-001"
 max_events = 5000
+lsapp_event_types = ["Opened"]
 synthetic_app_count = 20
 synthetic_interarrival_seconds = 60.0
 session_duration_model = "lognormal"
@@ -40,6 +41,11 @@ min_anon_hot_ratio = 0.10
 max_anon_hot_ratio = 0.40
 frequency_size_correlation = 0.0
 frequency_hotness_correlation = 0.0
+unmatched_app_strategy = "synthetic"
+
+[app_profile.patterns]
+
+[app_profile.app_patterns]
 
 [access]
 hot_access_rate = 1.0

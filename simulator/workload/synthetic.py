@@ -44,7 +44,23 @@ def generate_app_profiles_for_ids(
     rng = np.random.default_rng(config.experiment.seed)
     settings = config.app_profile
     profiles: dict[str, AppProfile] = {}
+    synthetic_profiles: dict[str, AppProfile] = {}
     for app_id in sorted(app_ids):
+        pattern_name = settings.app_patterns.get(app_id)
+        if pattern_name is not None:
+            pattern = settings.patterns[pattern_name]
+            profiles[app_id] = AppProfile(
+                app_id=app_id,
+                file_pages=pattern.file_pages,
+                initial_anon_pages=pattern.initial_anon_pages,
+                max_anon_pages=pattern.max_anon_pages,
+                anon_growth_pages_per_second=pattern.anon_growth_pages_per_second,
+                file_hot_ratio=pattern.file_hot_ratio,
+                anon_hot_ratio=pattern.anon_hot_ratio,
+            )
+            continue
+        if settings.unmatched_app_strategy == "error":
+            raise ValueError(f"no app memory pattern assigned for {app_id!r}")
         initial_anon = int(
             rng.integers(
                 settings.min_initial_anon_pages,
@@ -52,7 +68,7 @@ def generate_app_profiles_for_ids(
             )
         )
         minimum_max_anon = max(settings.min_max_anon_pages, initial_anon)
-        profiles[app_id] = AppProfile(
+        synthetic_profiles[app_id] = AppProfile(
             app_id=app_id,
             file_pages=int(
                 rng.integers(settings.min_file_pages, settings.max_file_pages + 1)
@@ -74,14 +90,15 @@ def generate_app_profiles_for_ids(
                 rng.uniform(settings.min_anon_hot_ratio, settings.max_anon_hot_ratio)
             ),
         )
-    if launch_frequencies is not None:
-        profiles = _apply_frequency_correlations(
-            profiles,
+    if launch_frequencies is not None and synthetic_profiles:
+        synthetic_profiles = _apply_frequency_correlations(
+            synthetic_profiles,
             launch_frequencies,
             settings.frequency_size_correlation,
             settings.frequency_hotness_correlation,
             rng,
         )
+    profiles.update(synthetic_profiles)
     return profiles
 
 

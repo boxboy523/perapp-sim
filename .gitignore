@@ -7,3 +7,5 @@ __pycache__/
 node_modules/
 web/dist/
 outputs/
+data/raw/LSApp/
+data/processed/lsapp/

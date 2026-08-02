@@ -113,6 +113,15 @@ def test_rejects_initial_anon_larger_than_maximum(
         validate(raw_config)
 
 
+def test_rejects_app_assignment_to_unknown_memory_pattern(
+    raw_config: dict[str, Any],
+) -> None:
+    raw_config["app_profile"]["app_patterns"] = {"Mail": "missing"}
+
+    with pytest.raises(ValidationError, match="unknown patterns"):
+        validate(raw_config)
+
+
 def test_rejects_unknown_policy(raw_config: dict[str, Any]) -> None:
     raw_config["experiment"]["policies"] = ["unknown"]
 

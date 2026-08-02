@@ -1,3 +1,5 @@
+import io
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -63,3 +65,29 @@ def test_trace_statistics_report_frequency_and_span(tmp_path: Path) -> None:
     assert stats.unique_apps == 2
     assert stats.last_timestamp - stats.first_timestamp == 3
     assert stats.app_launch_counts == {"a": 2, "b": 1}
+
+
+def test_real_lsapp_tar_gzip_format_maps_app_name_and_filters_events(
+    tmp_path: Path,
+) -> None:
+    archive = tmp_path / "lsapp.tsv.gz"
+    contents = (
+        b"user_id\tsession_id\ttimestamp\tapp_name\tevent_type\n"
+        b"0\t1\t2018-01-16 06:01:05\tMail\tOpened\n"
+        b"0\t1\t2018-01-16 06:01:06\tMail\tClosed\n"
+        b"0\t1\t2018-01-16 06:01:07\tSearch\tUser Interaction\n"
+        b"1\t2\t2018-01-16 06:01:08\tMaps\tOpened\n"
+    )
+    info = tarfile.TarInfo("lsapp.tsv")
+    info.size = len(contents)
+    with tarfile.open(archive, "w:gz") as output:
+        output.addfile(info, io.BytesIO(contents))
+
+    opened = load_lsapp_trace(archive, "0", 10)
+    interactions = load_lsapp_trace(archive, "0", 10, ("User Interaction",))
+    processed = preprocess_lsapp(archive, tmp_path / "processed")
+
+    assert [record.app_id for record in opened] == ["Mail"]
+    assert [record.app_id for record in interactions] == ["Search"]
+    assert len(processed) == 2
+    assert load_lsapp_trace(tmp_path / "processed", "1", 10)[0].app_id == "Maps"

@@ -41,6 +41,11 @@ def test_run_writes_reproducible_event_log(tmp_path: Path) -> None:
     assert all(sequence == shared_sequences[0] for sequence in shared_sequences[1:])
     assert (run_directory / "config.toml").is_file()
     assert (run_directory / "resolved-config.json").is_file()
+    workload_statistics = json.loads(
+        (run_directory / "workload-statistics.json").read_text(encoding="utf-8")
+    )
+    assert workload_statistics["launches"] == 3
+    assert workload_statistics["source"] == "synthetic"
     assert (run_directory / "metrics" / "summary.json").is_file()
     assert (run_directory / "metrics" / "summary.csv").is_file()
     assert (run_directory / "plots" / "cumulative-latency.png").is_file()

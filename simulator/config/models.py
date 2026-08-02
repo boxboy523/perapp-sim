@@ -32,6 +32,9 @@ class WorkloadSection(ConfigModel):
     input_path: Path
     user_id: str = Field(min_length=1)
     max_events: PositiveInt
+    lsapp_event_types: tuple[Annotated[str, Field(min_length=1)], ...] = Field(
+        min_length=1
+    )
     synthetic_app_count: PositiveInt
     synthetic_interarrival_seconds: PositiveFloat
     session_duration_model: Literal["lognormal"]
@@ -56,6 +59,21 @@ class SystemSection(ConfigModel):
         return int(self.capacity_pages * self.high_watermark_ratio)
 
 
+class AppMemoryPattern(ConfigModel):
+    file_pages: NonNegativeInt
+    initial_anon_pages: NonNegativeInt
+    max_anon_pages: NonNegativeInt
+    anon_growth_pages_per_second: NonNegativeFloat
+    file_hot_ratio: Ratio
+    anon_hot_ratio: Ratio
+
+    @model_validator(mode="after")
+    def validate_anon_bounds(self) -> "AppMemoryPattern":
+        if self.initial_anon_pages > self.max_anon_pages:
+            raise ValueError("initial anon pages must not exceed max anon pages")
+        return self
+
+
 class AppProfileSection(ConfigModel):
     generation_mode: Literal["synthetic"]
     profile_scenario: str = Field(min_length=1)
@@ -73,6 +91,9 @@ class AppProfileSection(ConfigModel):
     max_anon_hot_ratio: Ratio
     frequency_size_correlation: Annotated[float, Field(ge=-1, le=1)]
     frequency_hotness_correlation: Annotated[float, Field(ge=-1, le=1)]
+    unmatched_app_strategy: Literal["synthetic", "error"]
+    patterns: dict[str, AppMemoryPattern]
+    app_patterns: dict[str, str]
 
 
 class AccessSection(ConfigModel):
@@ -213,6 +234,17 @@ class ExperimentConfig(ConfigModel):
         ):
             raise ValueError(
                 "initial anon page bounds must not exceed corresponding max anon bounds"
+            )
+
+        missing_patterns = {
+            pattern_name
+            for pattern_name in profile.app_patterns.values()
+            if pattern_name not in profile.patterns
+        }
+        if missing_patterns:
+            raise ValueError(
+                "app profile assignments reference unknown patterns: "
+                + ", ".join(sorted(missing_patterns))
             )
 
         workload = self.workload

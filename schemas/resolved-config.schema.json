@@ -28,9 +28,63 @@
       "title": "AccessSection",
       "type": "object"
     },
+    "AppMemoryPattern": {
+      "additionalProperties": false,
+      "properties": {
+        "anon_growth_pages_per_second": {
+          "minimum": 0,
+          "title": "Anon Growth Pages Per Second",
+          "type": "number"
+        },
+        "anon_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Anon Hot Ratio",
+          "type": "number"
+        },
+        "file_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "File Hot Ratio",
+          "type": "number"
+        },
+        "file_pages": {
+          "minimum": 0,
+          "title": "File Pages",
+          "type": "integer"
+        },
+        "initial_anon_pages": {
+          "minimum": 0,
+          "title": "Initial Anon Pages",
+          "type": "integer"
+        },
+        "max_anon_pages": {
+          "minimum": 0,
+          "title": "Max Anon Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "file_pages",
+        "initial_anon_pages",
+        "max_anon_pages",
+        "anon_growth_pages_per_second",
+        "file_hot_ratio",
+        "anon_hot_ratio"
+      ],
+      "title": "AppMemoryPattern",
+      "type": "object"
+    },
     "AppProfileSection": {
       "additionalProperties": false,
       "properties": {
+        "app_patterns": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "App Patterns",
+          "type": "object"
+        },
         "frequency_hotness_correlation": {
           "maximum": 1,
           "minimum": -1,
@@ -112,9 +166,24 @@
           "title": "Min Max Anon Pages",
           "type": "integer"
         },
+        "patterns": {
+          "additionalProperties": {
+            "$ref": "#/$defs/AppMemoryPattern"
+          },
+          "title": "Patterns",
+          "type": "object"
+        },
         "profile_scenario": {
           "minLength": 1,
           "title": "Profile Scenario",
+          "type": "string"
+        },
+        "unmatched_app_strategy": {
+          "enum": [
+            "synthetic",
+            "error"
+          ],
+          "title": "Unmatched App Strategy",
           "type": "string"
         }
       },
@@ -134,7 +203,10 @@
         "min_anon_hot_ratio",
         "max_anon_hot_ratio",
         "frequency_size_correlation",
-        "frequency_hotness_correlation"
+        "frequency_hotness_correlation",
+        "unmatched_app_strategy",
+        "patterns",
+        "app_patterns"
       ],
       "title": "AppProfileSection",
       "type": "object"
@@ -656,6 +728,15 @@
           "title": "Input Path",
           "type": "string"
         },
+        "lsapp_event_types": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Lsapp Event Types",
+          "type": "array"
+        },
         "max_events": {
           "exclusiveMinimum": 0,
           "title": "Max Events",
@@ -715,6 +796,7 @@
         "input_path",
         "user_id",
         "max_events",
+        "lsapp_event_types",
         "synthetic_app_count",
         "synthetic_interarrival_seconds",
         "session_duration_model",

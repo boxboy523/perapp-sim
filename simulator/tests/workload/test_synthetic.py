@@ -1,3 +1,5 @@
+import pytest
+
 from simulator.config import load_config
 from simulator.workload import (
     generate_app_profiles,
@@ -26,6 +28,32 @@ def test_playground_has_three_apps_with_one_hundred_pages_each() -> None:
     assert {
         profile.file_pages + profile.initial_anon_pages for profile in profiles.values()
     } == {100}
+
+
+def test_explicit_app_memory_pattern_overrides_synthetic_generation() -> None:
+    config = load_config("configs/lsapp.toml")
+
+    profiles = generate_app_profiles_for_ids(
+        config, ("Google Chrome", "unassigned-app")
+    )
+
+    chrome = profiles["Google Chrome"]
+    assert chrome.file_pages == 90_000
+    assert chrome.initial_anon_pages == 24_000
+    assert chrome.max_anon_pages == 120_000
+    assert chrome.anon_growth_pages_per_second == 24.0
+    assert "unassigned-app" in profiles
+
+
+def test_missing_app_pattern_can_fail_instead_of_using_synthetic_fallback() -> None:
+    config = load_config("configs/lsapp.toml")
+    profile_config = config.app_profile.model_copy(
+        update={"unmatched_app_strategy": "error"}
+    )
+    strict_config = config.model_copy(update={"app_profile": profile_config})
+
+    with pytest.raises(ValueError, match="no app memory pattern assigned"):
+        generate_app_profiles_for_ids(strict_config, ("unknown-app",))
 
 
 def test_anon_growth_never_exceeds_profile_maximum() -> None:

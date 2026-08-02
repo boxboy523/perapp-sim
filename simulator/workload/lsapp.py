@@ -1,10 +1,17 @@
 """LSApp CSV preprocessing and per-user launch trace loading."""
 
 import csv
+import gzip
+import tarfile
 from collections import Counter, defaultdict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from io import TextIOWrapper
+from itertools import chain
 from pathlib import Path
+from typing import IO
 
 
 class TraceFormatError(ValueError):
@@ -36,33 +43,85 @@ def _timestamp(value: str) -> float:
             raise TraceFormatError(f"invalid timestamp {value!r}") from error
 
 
-def _csv_files(input_path: Path, user_id: str) -> list[Path]:
+def _trace_files(input_path: Path, user_id: str) -> list[Path]:
     if input_path.is_file():
         return [input_path]
     preferred = input_path / f"{user_id}.csv"
     if preferred.is_file():
         return [preferred]
-    files = sorted(input_path.glob("*.csv"))
+    files = sorted(
+        path
+        for pattern in ("*.csv", "*.tsv", "*.gz")
+        for path in input_path.glob(pattern)
+    )
     if not files:
-        raise TraceFormatError(f"no CSV files found in {input_path}")
+        raise TraceFormatError(
+            f"no CSV, TSV, or compressed trace found in {input_path}"
+        )
     return files
 
 
+@contextmanager
+def _open_trace(path: Path) -> Iterator[IO[str]]:
+    """Open CSV/TSV text, including LSApp's tar+gzip archive."""
+    if tarfile.is_tarfile(path):
+        with tarfile.open(path, "r:*") as archive:
+            members = [member for member in archive.getmembers() if member.isfile()]
+            if len(members) != 1:
+                raise TraceFormatError(
+                    f"{path} must contain exactly one trace file, found {len(members)}"
+                )
+            binary = archive.extractfile(members[0])
+            if binary is None:
+                raise TraceFormatError(f"could not read trace member from {path}")
+            with TextIOWrapper(binary, encoding="utf-8", newline="") as text:
+                yield text
+        return
+    if path.suffix == ".gz":
+        with gzip.open(path, "rt", encoding="utf-8", newline="") as text:
+            yield text
+        return
+    with path.open(newline="", encoding="utf-8") as text:
+        yield text
+
+
+def _reader(source: IO[str]) -> csv.DictReader[str]:
+    header = source.readline()
+    if not header:
+        raise TraceFormatError("trace file is empty")
+    delimiter = "\t" if "\t" in header else ","
+    return csv.DictReader(chain((header,), source), delimiter=delimiter)
+
+
+def _app_id(row: dict[str, str | None]) -> str:
+    return (row.get("app_id") or row.get("app_name") or "").strip()
+
+
 def load_lsapp_trace(
-    input_path: str | Path, user_id: str, max_events: int
+    input_path: str | Path,
+    user_id: str,
+    max_events: int,
+    event_types: tuple[str, ...] = ("Opened",),
 ) -> tuple[LaunchRecord, ...]:
     """Load exactly one user's ordered launch records."""
     records: list[LaunchRecord] = []
     saw_other_user = False
-    files = _csv_files(Path(input_path), user_id)
-    for csv_path in files:
-        with csv_path.open(newline="", encoding="utf-8") as source:
-            reader = csv.DictReader(source)
-            if reader.fieldnames is None or not {"timestamp", "app_id"}.issubset(
-                reader.fieldnames
+    files = _trace_files(Path(input_path), user_id)
+    allowed_events = set(event_types)
+    for trace_path in files:
+        with _open_trace(trace_path) as source:
+            reader = _reader(source)
+            if (
+                reader.fieldnames is None
+                or "timestamp" not in reader.fieldnames
+                or not {
+                    "app_id",
+                    "app_name",
+                }.intersection(reader.fieldnames)
             ):
                 raise TraceFormatError(
-                    f"{csv_path} must contain timestamp and app_id columns"
+                    f"{trace_path} must contain timestamp and an app_id or app_name "
+                    "column"
                 )
             if "user_id" not in reader.fieldnames and len(files) > 1:
                 raise TraceFormatError(
@@ -73,10 +132,18 @@ def load_lsapp_trace(
                 if row_user and row_user != user_id:
                     saw_other_user = True
                     continue
-                app_id = (row.get("app_id") or "").strip()
+                event_type = (row.get("event_type") or "").strip()
+                if (
+                    "event_type" in reader.fieldnames
+                    and event_type not in allowed_events
+                ):
+                    continue
+                app_id = _app_id(row)
                 timestamp = (row.get("timestamp") or "").strip()
                 if not app_id or not timestamp:
-                    raise TraceFormatError(f"empty timestamp or app_id in {csv_path}")
+                    raise TraceFormatError(
+                        f"empty timestamp or application name in {trace_path}"
+                    )
                 records.append(LaunchRecord(_timestamp(timestamp), app_id))
     if not records:
         suffix = " (other users were present)" if saw_other_user else ""
@@ -99,33 +166,41 @@ def trace_statistics(records: tuple[LaunchRecord, ...]) -> TraceStatistics:
 
 
 def preprocess_lsapp(
-    input_path: str | Path, output_path: str | Path
+    input_path: str | Path,
+    output_path: str | Path,
+    event_types: tuple[str, ...] = ("Opened",),
 ) -> tuple[Path, ...]:
-    """Normalize raw CSV rows into one ordered CSV file per user."""
+    """Normalize raw LSApp rows into one ordered CSV file per user."""
     source_path = Path(input_path)
-    files = (
-        [source_path] if source_path.is_file() else sorted(source_path.glob("*.csv"))
-    )
+    files = _trace_files(source_path, "")
     if not files:
-        raise TraceFormatError(f"no CSV files found at {source_path}")
+        raise TraceFormatError(f"no trace files found at {source_path}")
+    allowed_events = set(event_types)
     users: defaultdict[str, list[LaunchRecord]] = defaultdict(list)
-    for csv_path in files:
-        with csv_path.open(newline="", encoding="utf-8") as source:
-            reader = csv.DictReader(source)
-            if reader.fieldnames is None or not {
-                "timestamp",
-                "app_id",
-                "user_id",
-            }.issubset(reader.fieldnames):
+    for trace_path in files:
+        with _open_trace(trace_path) as source:
+            reader = _reader(source)
+            if (
+                reader.fieldnames is None
+                or not {"timestamp", "user_id"}.issubset(reader.fieldnames)
+                or not {"app_id", "app_name"}.intersection(reader.fieldnames)
+            ):
                 raise TraceFormatError(
-                    f"raw file {csv_path} must contain user_id, timestamp, app_id"
+                    f"raw file {trace_path} must contain user_id, timestamp, and "
+                    "an app_id or app_name column"
                 )
             for row in reader:
+                event_type = (row.get("event_type") or "").strip()
+                if (
+                    "event_type" in reader.fieldnames
+                    and event_type not in allowed_events
+                ):
+                    continue
                 user_id = (row.get("user_id") or "").strip()
-                app_id = (row.get("app_id") or "").strip()
+                app_id = _app_id(row)
                 timestamp = (row.get("timestamp") or "").strip()
                 if not user_id or not app_id or not timestamp:
-                    raise TraceFormatError(f"empty required value in {csv_path}")
+                    raise TraceFormatError(f"empty required value in {trace_path}")
                 users[user_id].append(LaunchRecord(_timestamp(timestamp), app_id))
     destination = Path(output_path)
     destination.mkdir(parents=True, exist_ok=True)

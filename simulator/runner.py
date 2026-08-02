@@ -34,6 +34,7 @@ from simulator.workload import (
     generate_synthetic_launch_records,
     load_lsapp_trace,
     profile_frequencies,
+    trace_statistics,
 )
 
 
@@ -69,6 +70,7 @@ def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -
             config.workload.input_path,
             config.workload.user_id,
             config.workload.max_events,
+            config.workload.lsapp_event_types,
         )
         app_ids = tuple(sorted({record.app_id for record in records}))
         profiles = generate_app_profiles_for_ids(
@@ -77,6 +79,28 @@ def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -
         events = generate_access_trace(config, profiles, records)
     run_directory = config.experiment.output_dir / make_run_id(config)
     run_directory.mkdir(parents=True, exist_ok=True)
+    statistics = trace_statistics(records)
+    (run_directory / "workload-statistics.json").write_text(
+        json.dumps(
+            {
+                "source": config.workload.source,
+                "user_id": (
+                    config.workload.user_id
+                    if config.workload.source == "lsapp"
+                    else None
+                ),
+                "launches": statistics.launches,
+                "unique_apps": statistics.unique_apps,
+                "first_timestamp": statistics.first_timestamp,
+                "last_timestamp": statistics.last_timestamp,
+                "app_launch_counts": statistics.app_launch_counts,
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     shutil.copyfile(source_path, run_directory / "config.toml")
     write_resolved_config(config, run_directory / "resolved-config.json")
     metadata = {

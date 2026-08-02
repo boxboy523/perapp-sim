@@ -104,15 +104,76 @@ units and must not be interpreted as measured milliseconds.
 
 ## LSApp input
 
-Normalize raw CSV containing `user_id,timestamp,app_id` into separate user files:
+Clone the official LSApp repository and normalize its bundled `lsapp.tsv.gz` archive
+into one launch trace per user:
 
 ```sh
-simulator preprocess --input data/raw/lsapp --output data/processed/lsapp
+./scripts/run-lsapp.sh
 ```
 
-Set `workload.source = "lsapp"`, `input_path`, and `user_id` in a config before
-running it. Each user is loaded as an independent timeline; unscoped CSV files are
-never combined implicitly.
+The script enters `nix develop`, checks out the pinned LSApp commit, verifies the
+dataset checksum, preprocesses it, and runs `configs/lsapp.toml`. The equivalent
+manual commands are:
+
+```sh
+nix develop
+git clone https://github.com/aliannejadi/LSApp.git data/raw/LSApp
+git -C data/raw/LSApp checkout --detach c001713b5c9f56069d48ecb3128da53f0fdd9534
+echo "12a1d2f673df5ef6c016e4523eef66214c6bd43781ab69d2dfb58b0a8fc800b3  data/raw/LSApp/lsapp.tsv.gz" | sha256sum --check
+simulator preprocess \
+  --input data/raw/LSApp/lsapp.tsv.gz \
+  --output data/processed/lsapp
+simulator run --config configs/lsapp.toml
+```
+
+The upstream file is a tar+gzip archive containing a TSV with `user_id`,
+`session_id`, `timestamp`, `app_name`, and `event_type`. By default only `Opened`
+records become launch events; `Closed`, `Broken`, and `User Interaction` records are
+not launches. Configure this explicitly with `workload.lsapp_event_types`, or repeat
+`--event-type` during preprocessing. For example:
+
+```sh
+simulator preprocess \
+  --input data/raw/LSApp/lsapp.tsv.gz \
+  --output data/processed/lsapp-interactions \
+  --event-type Opened \
+  --event-type "User Interaction"
+```
+
+`configs/lsapp.toml` selects user `0` and the first 500 launches. Change `user_id`
+and `max_events` to select another independent user workload. Every run writes
+`workload-statistics.json` with its time span, app frequencies, and unique-app count.
+The parser can also read the original archive directly, although preprocessing is
+faster for repeated experiments. Unscoped CSV files are never combined implicitly.
+
+### Per-app memory patterns
+
+LSApp contains app usage events but no measured memory footprints. Assign explicit,
+synthetic memory behavior to an app with named patterns in the experiment TOML:
+
+```toml
+[app_profile]
+unmatched_app_strategy = "synthetic" # or "error"
+
+[app_profile.patterns.browser]
+file_pages = 90000
+initial_anon_pages = 24000
+max_anon_pages = 120000
+anon_growth_pages_per_second = 24.0
+file_hot_ratio = 0.35
+anon_hot_ratio = 0.40
+
+[app_profile.app_patterns]
+"Google Chrome" = "browser"
+"Firefox" = "browser"
+```
+
+Pattern assignments match the LSApp `app_name` exactly. Explicit profiles are not
+modified by frequency/size correlation settings. With `synthetic`, unassigned apps
+retain deterministic seed-based profiles; with `error`, the run stops before the
+simulation if any encountered app has no assignment. `configs/lsapp.toml` includes
+illustrative patterns for the eight apps in its user-0 sample. They are model inputs,
+not memory measurements supplied by LSApp.
 
 ## Batch experiments
 
