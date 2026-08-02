@@ -21,6 +21,10 @@ class LaunchAccessEvent:
     anon_cold_accessed: int
     new_anon_pages: int
     session_duration_seconds: float
+    file_hot_segments: tuple[int, ...] = ()
+    file_cold_segments: tuple[int, ...] = ()
+    anon_hot_segments: tuple[int, ...] = ()
+    anon_cold_segments: tuple[int, ...] = ()
 
 
 def generate_app_profiles(config: ExperimentConfig) -> dict[str, AppProfile]:
@@ -180,7 +184,8 @@ def generate_access_trace(
 ) -> tuple[LaunchAccessEvent, ...]:
     """Attach deterministic memory accesses to an existing launch sequence."""
     rng = np.random.default_rng(config.experiment.seed + 2)
-    anon_totals = dict.fromkeys(profiles, 0)
+    anon_hot_totals = dict.fromkeys(profiles, 0)
+    anon_cold_totals = dict.fromkeys(profiles, 0)
     events: list[LaunchAccessEvent] = []
     workload = config.workload
     for step, record in enumerate(records[: workload.max_events]):
@@ -199,7 +204,9 @@ def generate_access_trace(
                 workload.session_duration_max_seconds,
             )
         )
-        existing_anon = anon_totals[app_id]
+        anon_hot = anon_hot_totals[app_id]
+        anon_cold = anon_cold_totals[app_id]
+        existing_anon = anon_hot + anon_cold
         initial = profile.initial_anon_pages if existing_anon == 0 else 0
         growth = (
             int(profile.anon_growth_pages_per_second * duration)
@@ -207,32 +214,72 @@ def generate_access_trace(
             else 0
         )
         new_anon = min(initial + growth, profile.max_anon_pages - existing_anon)
-        anon_hot = int(existing_anon * profile.anon_hot_ratio)
         file_hot = int(profile.file_pages * profile.file_hot_ratio)
+        file_hot_accessed = int(rng.binomial(file_hot, config.access.hot_access_rate))
+        file_cold_pages = profile.file_pages - file_hot
+        file_cold_accessed = int(
+            rng.binomial(file_cold_pages, config.access.cold_access_rate)
+        )
+        anon_hot_accessed = int(rng.binomial(anon_hot, config.access.hot_access_rate))
+        anon_cold_accessed = int(
+            rng.binomial(anon_cold, config.access.cold_access_rate)
+        )
+        granularity = config.policy.lru.group_granularity_pages
         events.append(
             LaunchAccessEvent(
                 step=step,
                 timestamp=record.timestamp,
                 app_id=app_id,
-                file_hot_accessed=int(
-                    rng.binomial(file_hot, config.access.hot_access_rate)
-                ),
-                file_cold_accessed=int(
-                    rng.binomial(
-                        profile.file_pages - file_hot, config.access.cold_access_rate
-                    )
-                ),
-                anon_hot_accessed=int(
-                    rng.binomial(anon_hot, config.access.hot_access_rate)
-                ),
-                anon_cold_accessed=int(
-                    rng.binomial(
-                        existing_anon - anon_hot, config.access.cold_access_rate
-                    )
-                ),
+                file_hot_accessed=file_hot_accessed,
+                file_cold_accessed=file_cold_accessed,
+                anon_hot_accessed=anon_hot_accessed,
+                anon_cold_accessed=anon_cold_accessed,
                 new_anon_pages=new_anon,
                 session_duration_seconds=duration,
+                file_hot_segments=_touched_segments(
+                    file_hot_accessed, file_hot, granularity, rng
+                ),
+                file_cold_segments=_touched_segments(
+                    file_cold_accessed, file_cold_pages, granularity, rng
+                ),
+                anon_hot_segments=_touched_segments(
+                    anon_hot_accessed, anon_hot, granularity, rng
+                ),
+                anon_cold_segments=_touched_segments(
+                    anon_cold_accessed, anon_cold, granularity, rng
+                ),
             )
         )
-        anon_totals[app_id] += new_anon
+        initial_pages = min(initial, new_anon)
+        initial_hot = int(initial_pages * profile.anon_hot_ratio)
+        growth_pages = new_anon - initial_pages
+        growth_hot = (
+            growth_pages
+            if config.memory_behavior.new_anon_initial_class == "hot"
+            else 0
+        )
+        anon_hot_totals[app_id] += initial_hot + growth_hot
+        anon_cold_totals[app_id] += (
+            initial_pages - initial_hot + growth_pages - growth_hot
+        )
     return tuple(events)
+
+
+def _touched_segments(
+    accessed_pages: int,
+    total_pages: int,
+    granularity: int,
+    rng: np.random.Generator,
+) -> tuple[int, ...]:
+    if accessed_pages == 0 or total_pages == 0:
+        return ()
+    segment_count = (total_pages + granularity - 1) // granularity
+    touched_count = min(
+        segment_count, (accessed_pages + granularity - 1) // granularity
+    )
+    return tuple(
+        sorted(
+            int(index)
+            for index in rng.choice(segment_count, size=touched_count, replace=False)
+        )
+    )

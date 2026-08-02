@@ -9,6 +9,7 @@ const event = {
   launched_app: "app-a",
   session_duration_seconds: 1,
   accessed_pages: { file_hot: 1, file_cold: 0, anon_hot: 0, anon_cold: 0 },
+  accessed_segments: { file_hot: [0] },
   memory_before: { free_pages: 10, used_pages: 0 },
   required_pages: { file_refault: 1, anon_refault: 0, new_anon: 0 },
   reclaim: {

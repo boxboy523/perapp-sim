@@ -1,0 +1,115 @@
+{
+  "access": {
+    "cold_access_rate": 0.25,
+    "hot_access_rate": 1.0,
+    "pre_generate_access_trace": true
+  },
+  "app_profile": {
+    "frequency_hotness_correlation": 0.0,
+    "frequency_size_correlation": 0.0,
+    "generation_mode": "synthetic",
+    "max_anon_growth_pages_per_second": 0.0,
+    "max_anon_hot_ratio": 0.3,
+    "max_file_hot_ratio": 0.3,
+    "max_file_pages": 70,
+    "max_initial_anon_pages": 30,
+    "max_max_anon_pages": 30,
+    "min_anon_growth_pages_per_second": 0.0,
+    "min_anon_hot_ratio": 0.3,
+    "min_file_hot_ratio": 0.3,
+    "min_file_pages": 70,
+    "min_initial_anon_pages": 30,
+    "min_max_anon_pages": 30,
+    "profile_scenario": "size_skewed"
+  },
+  "cost": {
+    "anon_reclaim_cost_per_page": 1.0,
+    "anon_refault_cost_per_page": 1.2,
+    "app_selection_cost": 5.0,
+    "file_reclaim_cost_per_page": 0.15,
+    "file_refault_cost_per_page": 3.0,
+    "page_scan_cost": 0.2,
+    "unit": "normalized",
+    "whole_app_batch_cost_per_page": 0.4,
+    "whole_app_batch_fixed_cost": 20.0
+  },
+  "experiment": {
+    "name": "policy-playground",
+    "output_dir": "outputs/playground-build",
+    "policies": ["lru", "perapp", "2q", "hierarchical", "oracle-page"],
+    "seed": 42
+  },
+  "logging": {
+    "event_log_format": "jsonl",
+    "include_app_snapshots": true,
+    "include_page_group_details": true,
+    "snapshot_interval_events": 1
+  },
+  "memory_behavior": {
+    "anon_growth_enabled": false,
+    "file_size_fixed": true,
+    "free_transient_pages_on_switch": true,
+    "new_anon_initial_class": "cold",
+    "transient_pages_enabled": false
+  },
+  "policy": {
+    "2q": {
+      "demotion_after_events": 100,
+      "inactive_reclaim_mode": "partial",
+      "promotion_required_reuses": 1,
+      "promotion_window_events": 20,
+      "reclaim_order": ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+    },
+    "hierarchical": {
+      "active_reclaim_order": [
+        "anon_cold",
+        "file_cold",
+        "anon_hot",
+        "file_hot"
+      ],
+      "allow_over_reclaim": true,
+      "inactive_reclaim_mode": "whole_app"
+    },
+    "lru": {
+      "group_granularity_pages": 10,
+      "reference_aging_interval_events": 1
+    },
+    "oracle": {
+      "decision_cost": 0.0,
+      "variant": "page"
+    },
+    "perapp": {
+      "frequency_weight": 0.5,
+      "priority_strategy": "frequency_recency",
+      "recency_weight": 0.5,
+      "reclaim_order": ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+    }
+  },
+  "sweep": null,
+  "system": {
+    "capacity_pages": 150,
+    "high_watermark_ratio": 0.25,
+    "low_watermark_ratio": 0.1,
+    "page_size_bytes": 4096
+  },
+  "visualization": {
+    "default_policy": "perapp",
+    "max_visible_apps": 5,
+    "playback_events_per_second": 1.0,
+    "show_cost_breakdown": true,
+    "show_evicted_memory": true
+  },
+  "workload": {
+    "input_path": "data/processed/lsapp",
+    "max_events": 18,
+    "session_duration_max_seconds": 1.0,
+    "session_duration_mean_seconds": 1.0,
+    "session_duration_min_seconds": 1.0,
+    "session_duration_model": "lognormal",
+    "session_duration_sigma": 0.01,
+    "source": "synthetic",
+    "synthetic_app_count": 3,
+    "synthetic_interarrival_seconds": 1.0,
+    "user_id": "user-001"
+  }
+}

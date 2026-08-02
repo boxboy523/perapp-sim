@@ -1,0 +1,49 @@
+extends = "default.toml"
+
+[experiment]
+name = "policy-playground"
+output_dir = "outputs/playground-build"
+
+[workload]
+source = "synthetic"
+max_events = 18
+synthetic_app_count = 3
+synthetic_interarrival_seconds = 1.0
+session_duration_min_seconds = 1.0
+session_duration_max_seconds = 1.0
+session_duration_mean_seconds = 1.0
+session_duration_sigma = 0.01
+
+[system]
+capacity_pages = 150
+low_watermark_ratio = 0.10
+high_watermark_ratio = 0.25
+
+[app_profile]
+min_file_pages = 70
+max_file_pages = 70
+min_initial_anon_pages = 30
+max_initial_anon_pages = 30
+min_max_anon_pages = 30
+max_max_anon_pages = 30
+min_anon_growth_pages_per_second = 0.0
+max_anon_growth_pages_per_second = 0.0
+min_file_hot_ratio = 0.30
+max_file_hot_ratio = 0.30
+min_anon_hot_ratio = 0.30
+max_anon_hot_ratio = 0.30
+
+[access]
+cold_access_rate = 0.25
+
+[memory_behavior]
+anon_growth_enabled = false
+
+[policy.lru]
+group_granularity_pages = 10
+reference_aging_interval_events = 1
+
+[visualization]
+default_policy = "perapp"
+playback_events_per_second = 1.0
+max_visible_apps = 5

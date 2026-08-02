@@ -22,6 +22,7 @@ class Victim:
     memory_class: str
     pages: int
     whole_app_batch: bool = False
+    segment_id: str | None = None
 
 
 @dataclass(frozen=True)

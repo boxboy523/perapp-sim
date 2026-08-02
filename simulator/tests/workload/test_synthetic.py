@@ -18,6 +18,16 @@ def test_same_seed_generates_identical_profiles_and_access_trace() -> None:
     assert first_trace == second_trace
 
 
+def test_playground_has_three_apps_with_one_hundred_pages_each() -> None:
+    config = load_config("configs/playground.toml")
+    profiles = generate_app_profiles(config)
+
+    assert len(profiles) == 3
+    assert {
+        profile.file_pages + profile.initial_anon_pages for profile in profiles.values()
+    } == {100}
+
+
 def test_anon_growth_never_exceeds_profile_maximum() -> None:
     config = load_config("configs/default.toml")
     profiles = generate_app_profiles(config)

@@ -32,8 +32,8 @@ class TwoQPolicy(AppQueuePolicyBase):
                 return ReclaimDecision(target_pages, scanned, tuple(victims))
             remaining_groups = [
                 (app_id, memory_class)
-                for app_id in active
                 for memory_class in self.config.reclaim_order
+                for app_id in active
             ]
             tail = partial_reclaim(state, target_pages - reclaimed, remaining_groups)
             return ReclaimDecision(
@@ -44,7 +44,7 @@ class TwoQPolicy(AppQueuePolicyBase):
 
         groups = [
             (app_id, memory_class)
-            for app_id in inactive + active
             for memory_class in self.config.reclaim_order
+            for app_id in inactive + active
         ]
         return partial_reclaim(state, target_pages, groups)

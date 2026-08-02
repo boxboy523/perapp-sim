@@ -92,6 +92,7 @@ export function renderApps(
   event: LaunchEvent,
   maxApps: number,
   showEvicted = true,
+  segmentGranularity = 10,
 ): void {
   container.replaceChildren();
   const victims = new Set(event.reclaim.victims.map((victim) => victim.app_id));
@@ -122,6 +123,32 @@ export function renderApps(
         (showEvicted ? pages(app, "evicted", memoryClass) : 0),
       0,
     );
+    if (total <= 120) {
+      const grid = document.createElement("div");
+      grid.className = "page-grid";
+      for (const memoryClass of memoryClasses) {
+        const resident = pages(app, "resident", memoryClass);
+        const groupTotal =
+          resident + (showEvicted ? pages(app, "evicted", memoryClass) : 0);
+        const accessed = new Set(event.accessed_segments?.[memoryClass] ?? []);
+        for (let pageIndex = 0; pageIndex < groupTotal; pageIndex += 1) {
+          const page = document.createElement("span");
+          const isResident = pageIndex < resident;
+          page.className = `page ${isResident ? memoryClass : "evicted"}`;
+          if (
+            app.app_id === event.launched_app &&
+            accessed.has(Math.floor(pageIndex / segmentGranularity))
+          ) {
+            page.classList.add("accessed");
+          }
+          page.title = `${app.app_id} ${memoryClass} page ${pageIndex} · ${isResident ? "resident" : "evicted"}`;
+          grid.append(page);
+        }
+      }
+      card.append(grid);
+      container.append(card);
+      continue;
+    }
     let x = 0;
     for (const memoryClass of memoryClasses) {
       const groupTotal =
@@ -155,6 +182,87 @@ export function renderApps(
     card.append(svg);
     container.append(card);
   }
+}
+
+const policyDescriptions: Record<string, string> = {
+  lru: "Global CLOCK scans fixed-size segments. Referenced segments get a second chance; unreferenced segments become victims.",
+  perapp:
+    "Cold classes are exhausted globally first; within each class, lower frequency/recency priority apps are selected first.",
+  "2q": "Cold classes are exhausted first. Within each class, inactive queue apps precede active queue apps.",
+  hierarchical:
+    "Inactive apps are reclaimed as whole-app batches. Only after that are active apps reclaimed cold-first.",
+  "oracle-page":
+    "Offline reference: page groups whose next future access is farthest away are selected first.",
+};
+
+export function renderSequence(
+  container: HTMLElement,
+  event: LaunchEvent,
+): void {
+  container.replaceChildren();
+  const accessed = Object.values(event.accessed_pages).reduce(
+    (sum, value) => sum + value,
+    0,
+  );
+  const refaulted = event.refault.file_pages + event.refault.anon_pages;
+  const stages = [
+    ["1 · Launch", `${event.launched_app} starts foreground session`],
+    [
+      "2 · Access",
+      `${accessed} pages touched; ${event.required_pages.new_anon} new anon requested`,
+    ],
+    [
+      "3 · Reclaim",
+      event.reclaim.triggered
+        ? `pressure: scan ${event.reclaim.scanned_pages}, evict ${event.reclaim.actual_pages}`
+        : "free memory remains above low watermark",
+    ],
+    [
+      "4 · Refault",
+      `${refaulted} previously evicted pages return to resident memory`,
+    ],
+    [
+      "5 · Commit",
+      `free ${event.memory_after.free_pages}; penalty ${event.launch_penalty.toFixed(2)}`,
+    ],
+  ] as const;
+  const flow = document.createElement("div");
+  flow.className = "sequence-flow";
+  stages.forEach(([title, description], index) => {
+    const stage = document.createElement("article");
+    stage.className = "sequence-stage";
+    if (index === 2 && event.reclaim.triggered) stage.classList.add("pressure");
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const detail = document.createElement("span");
+    detail.textContent = description;
+    stage.append(heading, detail);
+    flow.append(stage);
+    if (index < stages.length - 1) {
+      const arrow = document.createElement("span");
+      arrow.className = "sequence-arrow";
+      arrow.textContent = "→";
+      flow.append(arrow);
+    }
+  });
+  const explanation = document.createElement("p");
+  explanation.className = "policy-explanation";
+  explanation.textContent =
+    policyDescriptions[event.policy] ??
+    "Victims are read directly from the Python-generated event log.";
+  const victims = document.createElement("ol");
+  victims.className = "victim-sequence";
+  for (const victim of event.reclaim.victims) {
+    const item = document.createElement("li");
+    item.textContent = `${victim.app_id} / ${victim.memory_class} / ${victim.pages} pages${victim.segment_id ? ` / ${victim.segment_id}` : ""}${victim.whole_app_batch ? " / whole-app batch" : ""}`;
+    victims.append(item);
+  }
+  if (event.reclaim.victims.length === 0) {
+    const item = document.createElement("li");
+    item.textContent = "No victim at this step.";
+    victims.append(item);
+  }
+  container.append(explanation, flow, victims);
 }
 
 export function renderGraph(

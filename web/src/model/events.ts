@@ -5,6 +5,7 @@ export interface Victim {
   memory_class: MemoryClass;
   pages: number;
   whole_app_batch: boolean;
+  segment_id?: string | null;
 }
 
 export interface AppSnapshot {
@@ -34,6 +35,7 @@ export interface LaunchEvent {
     anon_hot: number;
     anon_cold: number;
   };
+  accessed_segments?: Partial<Record<MemoryClass, number[]>>;
   memory_before: { free_pages: number; used_pages: number };
   required_pages: {
     file_refault: number;

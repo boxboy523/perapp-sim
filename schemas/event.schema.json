@@ -20,6 +20,15 @@
         "anon_cold": {"type": "integer", "minimum": 0}
       }
     },
+    "accessed_segments": {
+      "type": "object",
+      "properties": {
+        "file_hot": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "file_cold": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "anon_hot": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "anon_cold": {"type": "array", "items": {"type": "integer", "minimum": 0}}
+      }
+    },
     "memory_before": {"$ref": "#/$defs/memory"},
     "memory_after": {"$ref": "#/$defs/memory"},
     "required_pages": {
@@ -82,7 +91,8 @@
         "app_id": {"type": "string"},
         "memory_class": {"enum": ["file_hot", "file_cold", "anon_hot", "anon_cold"]},
         "pages": {"type": "integer", "minimum": 0},
-        "whole_app_batch": {"type": "boolean"}
+        "whole_app_batch": {"type": "boolean"},
+        "segment_id": {"type": ["string", "null"]}
       }
     },
     "app": {

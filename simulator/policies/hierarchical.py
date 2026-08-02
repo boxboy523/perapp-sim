@@ -34,8 +34,8 @@ class HierarchicalPolicy(AppQueuePolicyBase):
         active = queue_order(state, "active", context.launched_app)
         groups = [
             (app_id, memory_class)
-            for app_id in active
             for memory_class in self.config.active_reclaim_order
+            for app_id in active
         ]
         tail = partial_reclaim(state, target_pages - reclaimed, groups)
         return ReclaimDecision(

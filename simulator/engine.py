@@ -25,6 +25,7 @@ class LaunchResult:
     file_cold_accessed: int
     anon_hot_accessed: int
     anon_cold_accessed: int
+    accessed_segments: dict[str, tuple[int, ...]]
     free_pages_before: int
     free_pages_after: int
     required_file_refault: int
@@ -54,6 +55,7 @@ class LaunchResult:
                 "anon_hot": self.anon_hot_accessed,
                 "anon_cold": self.anon_cold_accessed,
             },
+            "accessed_segments": self.accessed_segments,
             "memory_before": {
                 "free_pages": self.free_pages_before,
                 "used_pages": state.capacity_pages - self.free_pages_before,
@@ -202,6 +204,12 @@ class SimulationEngine:
             file_cold_accessed=event.file_cold_accessed,
             anon_hot_accessed=event.anon_hot_accessed,
             anon_cold_accessed=event.anon_cold_accessed,
+            accessed_segments={
+                "file_hot": event.file_hot_segments,
+                "file_cold": event.file_cold_segments,
+                "anon_hot": event.anon_hot_segments,
+                "anon_cold": event.anon_cold_segments,
+            },
             free_pages_before=free_before,
             free_pages_after=self.state.free_pages,
             required_file_refault=file_refault,

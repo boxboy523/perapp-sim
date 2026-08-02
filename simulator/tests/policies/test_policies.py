@@ -29,18 +29,33 @@ def launch(step: int, app_id: str) -> LaunchAccessEvent:
     return LaunchAccessEvent(step, float(step), app_id, 0, 0, 0, 0, 0, 1.0)
 
 
-def test_global_lru_selects_oldest_page_group() -> None:
+def test_global_clock_gives_referenced_segments_a_second_chance() -> None:
     state = state_with_resident_apps()
-    state.apps["app-a"].group_last_access.update(file_hot=3, file_cold=3)
-    state.apps["app-b"].group_last_access.update(file_hot=1, file_cold=1)
-
     config = load_config("configs/default.toml")
-    decision = GlobalLruPolicy(config.policy.lru).reclaim(
-        state, 4, ReclaimContext(step=5, launched_app="app-c")
+    clock_config = config.policy.lru.model_copy(update={"group_granularity_pages": 5})
+    policy = GlobalLruPolicy(clock_config)
+    policy.on_launch(
+        state,
+        LaunchAccessEvent(
+            0,
+            0.0,
+            "app-a",
+            5,
+            5,
+            0,
+            0,
+            0,
+            1.0,
+            file_hot_segments=(0,),
+            file_cold_segments=(0,),
+        ),
     )
+
+    decision = policy.reclaim(state, 4, ReclaimContext(step=5, launched_app="app-c"))
 
     assert decision.victims[0].app_id == "app-b"
     assert decision.victims[0].memory_class == "file_cold"
+    assert decision.victims[0].segment_id == "app-b:file_cold:0"
 
 
 def test_perapp_uses_only_current_frequency_and_recency() -> None:
@@ -49,6 +64,22 @@ def test_perapp_uses_only_current_frequency_and_recency() -> None:
     state.apps["app-a"].last_launch_step = 9
     state.apps["app-b"].launches = 1
     state.apps["app-b"].last_launch_step = 1
+    config = load_config("configs/default.toml")
+
+    decision = PerAppPolicy(config.policy.perapp).reclaim(
+        state, 3, ReclaimContext(step=10, launched_app="app-c")
+    )
+
+    assert decision.victims[0].app_id == "app-b"
+    assert decision.victims[0].memory_class == "file_cold"
+
+
+def test_perapp_reclaims_other_apps_cold_before_low_priority_hot() -> None:
+    state = state_with_resident_apps()
+    state.apps["app-a"].resident_file_cold = 0
+    state.apps["app-a"].evicted_file_cold = 5
+    state.apps["app-a"].launches = 0
+    state.apps["app-b"].launches = 10
     config = load_config("configs/default.toml")
 
     decision = PerAppPolicy(config.policy.perapp).reclaim(
@@ -148,3 +179,19 @@ def test_two_q_reclaims_inactive_before_active() -> None:
     decision = policy.reclaim(state, 3, ReclaimContext(step=5, launched_app="app-c"))
 
     assert decision.victims[0].app_id == "app-a"
+
+
+def test_two_q_reclaims_active_cold_before_inactive_hot() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    state.apps["app-a"].queue_state = "inactive"
+    state.apps["app-a"].resident_file_cold = 0
+    state.apps["app-a"].evicted_file_cold = 5
+    state.apps["app-b"].queue_state = "active"
+
+    decision = TwoQPolicy(config.policy.two_q).reclaim(
+        state, 3, ReclaimContext(step=5, launched_app="app-c")
+    )
+
+    assert decision.victims[0].app_id == "app-b"
+    assert decision.victims[0].memory_class == "file_cold"
