@@ -97,6 +97,14 @@ export function renderApps(
   container.replaceChildren();
   const victims = new Set(event.reclaim.victims.map((victim) => victim.app_id));
   for (const app of (event.apps ?? []).slice(0, maxApps)) {
+    const reclaimedByClass = new Map<MemoryClass, number>();
+    for (const victim of event.reclaim.victims) {
+      if (victim.app_id !== app.app_id) continue;
+      reclaimedByClass.set(
+        victim.memory_class,
+        (reclaimedByClass.get(victim.memory_class) ?? 0) + victim.pages,
+      );
+    }
     const card = document.createElement("article");
     card.className = "app-card";
     if (app.app_id === event.launched_app) card.classList.add("launched");
@@ -128,20 +136,32 @@ export function renderApps(
       grid.className = "page-grid";
       for (const memoryClass of memoryClasses) {
         const resident = pages(app, "resident", memoryClass);
-        const groupTotal =
-          resident + (showEvicted ? pages(app, "evicted", memoryClass) : 0);
+        const evicted = showEvicted ? pages(app, "evicted", memoryClass) : 0;
+        const groupTotal = resident + evicted;
+        const reclaimed = Math.min(
+          reclaimedByClass.get(memoryClass) ?? 0,
+          evicted,
+        );
         const accessed = new Set(event.accessed_segments?.[memoryClass] ?? []);
         for (let pageIndex = 0; pageIndex < groupTotal; pageIndex += 1) {
           const page = document.createElement("span");
           const isResident = pageIndex < resident;
-          page.className = `page ${isResident ? memoryClass : "evicted"}`;
+          page.className = `page ${memoryClass}`;
+          if (!isResident) page.classList.add("nonresident");
+          if (
+            !isResident &&
+            pageIndex >= resident &&
+            pageIndex < resident + reclaimed
+          ) {
+            page.classList.add("reclaimed");
+          }
           if (
             app.app_id === event.launched_app &&
             accessed.has(Math.floor(pageIndex / segmentGranularity))
           ) {
             page.classList.add("accessed");
           }
-          page.title = `${app.app_id} ${memoryClass} page ${pageIndex} · ${isResident ? "resident" : "evicted"}`;
+          page.title = `${app.app_id} ${memoryClass} page ${pageIndex} · ${isResident ? "resident" : "nonresident (evicted)"}${page.classList.contains("accessed") ? " · accessed segment" : ""}${page.classList.contains("reclaimed") ? " · evicted this step" : ""}`;
           grid.append(page);
         }
       }
@@ -151,12 +171,15 @@ export function renderApps(
     }
     let x = 0;
     for (const memoryClass of memoryClasses) {
-      const groupTotal =
-        pages(app, "resident", memoryClass) +
-        (showEvicted ? pages(app, "evicted", memoryClass) : 0);
+      const resident = pages(app, "resident", memoryClass);
+      const evicted = showEvicted ? pages(app, "evicted", memoryClass) : 0;
+      const groupTotal = resident + evicted;
+      const reclaimed = Math.min(
+        reclaimedByClass.get(memoryClass) ?? 0,
+        evicted,
+      );
       const width = total === 0 ? 0 : (groupTotal / total) * 400;
-      const residentRatio =
-        groupTotal === 0 ? 0 : pages(app, "resident", memoryClass) / groupTotal;
+      const residentRatio = groupTotal === 0 ? 0 : resident / groupTotal;
       svg.append(
         svgElement("rect", {
           x: String(x),
@@ -173,7 +196,18 @@ export function renderApps(
             y: "2",
             width: String(width * (1 - residentRatio)),
             height: "38",
-            class: "group evicted",
+            class: `group ${memoryClass} nonresident`,
+          }),
+        );
+      }
+      if (reclaimed > 0) {
+        svg.append(
+          svgElement("rect", {
+            x: String(x + width * residentRatio),
+            y: "2",
+            width: String(width * (reclaimed / groupTotal)),
+            height: "38",
+            class: "reclaimed-range",
           }),
         );
       }
@@ -198,6 +232,7 @@ const policyDescriptions: Record<string, string> = {
 export function renderSequence(
   container: HTMLElement,
   event: LaunchEvent,
+  config: unknown,
 ): void {
   container.replaceChildren();
   const accessed = Object.values(event.accessed_pages).reduce(
@@ -205,33 +240,93 @@ export function renderSequence(
     0,
   );
   const refaulted = event.refault.file_pages + event.refault.anon_pages;
+  const required = refaulted + event.required_pages.new_anon;
+  const expectedFree = event.memory_before.free_pages - required;
+  const freeAfterEvict =
+    event.memory_before.free_pages + event.reclaim.actual_pages;
+  const freeAfterRefault = freeAfterEvict - refaulted;
+  const capacity =
+    event.memory_before.free_pages + event.memory_before.used_pages;
+  const system =
+    typeof config === "object" && config !== null && "system" in config
+      ? (
+          config as {
+            system?: {
+              low_watermark_ratio?: number;
+              high_watermark_ratio?: number;
+            };
+          }
+        ).system
+      : undefined;
+  const lowPages =
+    typeof system?.low_watermark_ratio === "number"
+      ? Math.floor(capacity * system.low_watermark_ratio)
+      : undefined;
+  const highPages =
+    typeof system?.high_watermark_ratio === "number"
+      ? Math.floor(capacity * system.high_watermark_ratio)
+      : undefined;
+  const lowLabel = lowPages === undefined ? "unknown (load config)" : lowPages;
+  const highLabel =
+    highPages === undefined ? "unknown (load config)" : highPages;
   const stages = [
-    ["1 · Launch", `${event.launched_app} starts foreground session`],
-    [
-      "2 · Access",
-      `${accessed} pages touched; ${event.required_pages.new_anon} new anon requested`,
-    ],
-    [
-      "3 · Reclaim",
-      event.reclaim.triggered
-        ? `pressure: scan ${event.reclaim.scanned_pages}, evict ${event.reclaim.actual_pages}`
-        : "free memory remains above low watermark",
-    ],
-    [
-      "4 · Refault",
-      `${refaulted} previously evicted pages return to resident memory`,
-    ],
-    [
-      "5 · Commit",
-      `free ${event.memory_after.free_pages}; penalty ${event.launch_penalty.toFixed(2)}`,
-    ],
+    {
+      title: "1 · Launch request",
+      description: `${event.launched_app} starts; free memory ${event.memory_before.free_pages}`,
+      kind: "normal",
+    },
+    {
+      title: "2 · Resolve accesses",
+      description: `${accessed} touched → ${refaulted} refault + ${event.required_pages.new_anon} new anon = ${required} required`,
+      kind: "normal",
+    },
+    {
+      title: "3 · Predict pressure",
+      description: `${event.memory_before.free_pages} free − ${required} required = ${expectedFree}; low watermark ${lowLabel}`,
+      kind: event.reclaim.triggered ? "pressure" : "safe",
+    },
+    {
+      title: "4 · Set target",
+      description: event.reclaim.triggered
+        ? `restore expected free to high ${highLabel}: target ${event.reclaim.target_pages}`
+        : `expected free ${expectedFree} stays above low ${lowLabel}; target 0`,
+      kind: event.reclaim.triggered ? "pressure" : "skipped",
+    },
+    {
+      title: "5 · Select victims",
+      description: event.reclaim.triggered
+        ? `${event.policy} scans ${event.reclaim.scanned_pages} pages and returns ${event.reclaim.victims.length} ordered victim groups`
+        : "skipped: reclaim was not requested",
+      kind: event.reclaim.triggered ? "decision" : "skipped",
+    },
+    {
+      title: "6 · Evict",
+      description: event.reclaim.triggered
+        ? `free ${event.memory_before.free_pages} + ${event.reclaim.actual_pages} reclaimed = ${freeAfterEvict}${event.reclaim.over_reclaim_pages > 0 ? `; over-reclaim ${event.reclaim.over_reclaim_pages}` : ""}`
+        : `no pages evicted; free remains ${freeAfterEvict}`,
+      kind: event.reclaim.triggered ? "evict" : "skipped",
+    },
+    {
+      title: "7 · Refault",
+      description: `${event.refault.file_pages} file + ${event.refault.anon_pages} anon return; free ${freeAfterEvict} → ${freeAfterRefault}`,
+      kind: refaulted > 0 ? "action" : "skipped",
+    },
+    {
+      title: "8 · Allocate",
+      description: `${event.required_pages.new_anon} new anon allocated; free ${freeAfterRefault} → ${event.memory_after.free_pages}`,
+      kind: event.required_pages.new_anon > 0 ? "action" : "skipped",
+    },
+    {
+      title: "9 · Commit",
+      description: `state valid; free ${event.memory_after.free_pages}, launch penalty ${event.launch_penalty.toFixed(2)}`,
+      kind: "complete",
+    },
   ] as const;
   const flow = document.createElement("div");
   flow.className = "sequence-flow";
-  stages.forEach(([title, description], index) => {
+  stages.forEach(({ title, description, kind }, index) => {
     const stage = document.createElement("article");
-    stage.className = "sequence-stage";
-    if (index === 2 && event.reclaim.triggered) stage.classList.add("pressure");
+    stage.className = `sequence-stage ${kind}`;
     const heading = document.createElement("strong");
     heading.textContent = title;
     const detail = document.createElement("span");
@@ -252,9 +347,9 @@ export function renderSequence(
     "Victims are read directly from the Python-generated event log.";
   const victims = document.createElement("ol");
   victims.className = "victim-sequence";
-  for (const victim of event.reclaim.victims) {
+  for (const [index, victim] of event.reclaim.victims.entries()) {
     const item = document.createElement("li");
-    item.textContent = `${victim.app_id} / ${victim.memory_class} / ${victim.pages} pages${victim.segment_id ? ` / ${victim.segment_id}` : ""}${victim.whole_app_batch ? " / whole-app batch" : ""}`;
+    item.textContent = `victim ${index + 1}: ${victim.app_id} / ${victim.memory_class} / ${victim.pages} pages${victim.segment_id ? ` / ${victim.segment_id}` : ""}${victim.whole_app_batch ? " / whole-app batch" : ""}`;
     victims.append(item);
   }
   if (event.reclaim.victims.length === 0) {

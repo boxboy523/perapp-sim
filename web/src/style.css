@@ -188,8 +188,10 @@ pre {
   gap: 3px;
 }
 .page {
+  display: grid;
   aspect-ratio: 1;
   min-width: 0;
+  place-items: center;
   border-radius: 1px;
   background: #34464c;
   transition:
@@ -208,15 +210,30 @@ pre {
 .page.anon_cold {
   background: #277da1;
 }
-.page.evicted {
-  background: #34464c;
-  opacity: 0.55;
+.page.nonresident {
+  opacity: 0.3;
+}
+.page.nonresident::after {
+  content: "×";
+  color: #fff;
+  font:
+    700 clamp(5px, 0.65vw, 9px) / 1 ui-monospace,
+    monospace;
+  text-shadow: 0 1px 2px #000;
 }
 .page.accessed {
   z-index: 1;
   outline: 2px solid #fff;
   outline-offset: 1px;
   transform: scale(1.18);
+}
+.page.nonresident.accessed {
+  opacity: 0.82;
+}
+.page.reclaimed {
+  z-index: 2;
+  outline: 2px solid #ff4d5e;
+  outline-offset: 1px;
 }
 .activity {
   margin: 0 0 0.35rem;
@@ -237,8 +254,13 @@ pre {
 .group.anon_cold {
   fill: #277da1;
 }
-.group.evicted {
-  fill: #34464c;
+.group.nonresident {
+  opacity: 0.25;
+}
+.reclaimed-range {
+  fill: none;
+  stroke: #ff4d5e;
+  stroke-width: 4;
 }
 .legend {
   display: flex;
@@ -254,10 +276,12 @@ pre {
   gap: 0.35rem;
 }
 .legend i {
+  display: inline-grid;
   width: 0.75rem;
   height: 0.75rem;
   border-radius: 2px;
   background: #34464c;
+  place-items: center;
 }
 .legend i.file_hot {
   background: #f9c74f;
@@ -271,17 +295,29 @@ pre {
 .legend i.anon_cold {
   background: #277da1;
 }
+.legend i.nonresident {
+  color: #fff;
+  opacity: 0.45;
+  font:
+    700 0.65rem/1 ui-monospace,
+    monospace;
+}
 .legend i.access-outline {
   border: 2px solid #fff;
   box-sizing: border-box;
   background: transparent;
 }
+.legend i.reclaim-outline {
+  border: 2px solid #ff4d5e;
+  box-sizing: border-box;
+  background: transparent;
+}
 .sequence-flow {
-  display: grid;
-  grid-template-columns: repeat(9, auto);
+  display: flex;
   align-items: stretch;
   gap: 0.45rem;
   overflow-x: auto;
+  padding: 0.15rem 0 0.5rem;
 }
 .sequence-stage {
   display: flex;
@@ -310,6 +346,34 @@ pre {
 }
 .sequence-stage.pressure strong {
   color: #ff8585;
+}
+.sequence-stage.safe {
+  border-color: #3a8b78;
+  background: rgb(95 224 191 / 8%);
+}
+.sequence-stage.decision {
+  border-color: #b388eb;
+  background: rgb(179 136 235 / 10%);
+}
+.sequence-stage.decision strong {
+  color: #c9a8ef;
+}
+.sequence-stage.evict {
+  border-color: #f9844a;
+  background: rgb(249 132 74 / 10%);
+}
+.sequence-stage.evict strong {
+  color: #f9a076;
+}
+.sequence-stage.action {
+  border-color: #48cae4;
+}
+.sequence-stage.complete {
+  border-color: #5fe0bf;
+}
+.sequence-stage.skipped {
+  opacity: 0.52;
+  border-style: dashed;
 }
 .sequence-arrow {
   align-self: center;

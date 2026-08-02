@@ -22,9 +22,9 @@ export class Dashboard {
       <section class="controls"><label>Policy <select id="policy"></select></label><button id="previous">Previous</button><button id="play">Play</button><button id="next">Next</button><label>Speed <select id="speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="5">5×</option><option value="10">10×</option></select></label><input id="timeline" type="range" min="0" max="0" value="0"><output id="step">0 / 0</output></section>
       <section class="panel"><h2>System memory</h2><svg id="memory" viewBox="0 0 900 60"></svg></section>
       <section class="panel"><h2>Policy sequence</h2><div id="sequence"></div></section>
+      <section class="panel"><h2>Application memory</h2><div class="legend"><span><i class="file_hot"></i>File Hot</span><span><i class="anon_hot"></i>Anon Hot</span><span><i class="file_cold"></i>File Cold</span><span><i class="anon_cold"></i>Anon Cold</span><span><i class="nonresident">×</i>Nonresident</span><span><i class="access-outline"></i>Accessed segment</span><span><i class="reclaim-outline"></i>Evicted this step</span></div><div id="apps" class="apps"></div></section>
       <section class="split"><article class="panel"><h2>Event detail</h2><pre id="detail">No event loaded.</pre></article><article class="panel"><h2>Same-step comparison</h2><div id="comparison"></div></article></section>
       <section class="panel"><h2>Cumulative latency</h2><svg id="graph" viewBox="0 0 900 220"></svg></section>
-      <section class="panel"><h2>Application memory</h2><div class="legend"><span><i class="file_hot"></i>File Hot</span><span><i class="anon_hot"></i>Anon Hot</span><span><i class="file_cold"></i>File Cold</span><span><i class="anon_cold"></i>Anon Cold</span><span><i class="evicted"></i>Evicted</span><span><i class="access-outline"></i>Accessed segment</span></div><div id="apps" class="apps"></div></section>
       <details class="panel"><summary>Resolved configuration</summary><pre id="config">No config loaded.</pre></details>`;
     this.bind();
     void this.loadPlayground();
@@ -248,7 +248,7 @@ export class Dashboard {
       this.visualizationBoolean("show_evicted_memory", true),
       this.segmentGranularity(),
     );
-    renderSequence(this.element("sequence"), current);
+    renderSequence(this.element("sequence"), current, this.config);
     renderGraph(this.element<SVGSVGElement>("graph"), this.logs, this.step);
     const comparison = this.element("comparison");
     comparison.replaceChildren(
