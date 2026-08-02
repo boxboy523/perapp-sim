@@ -47,11 +47,13 @@ class OracleAppPolicy(PolicyBase):
             if app.profile.app_id != context.launched_app and app.resident_pages > 0
         ]
         app_ids.sort(key=lambda app_id: (-next_use(app_id), app_id))
+        if state.apps[context.launched_app].resident_pages > 0:
+            app_ids.append(context.launched_app)
         groups = [
             (app_id, memory_class) for app_id in app_ids for memory_class in GROUPS
         ]
         return replace(
-            partial_reclaim(state, target_pages, groups),
+            partial_reclaim(state, target_pages, groups, context),
             selection_cost=self.decision_cost,
         )
 
@@ -100,7 +102,12 @@ class OraclePagePolicy(PolicyBase):
             if getattr(app, f"resident_{memory_class}") > 0
         ]
         groups.sort(key=lambda group: (-next_use(group), group[0], group[1]))
+        groups.extend(
+            (context.launched_app, memory_class)
+            for memory_class in GROUPS
+            if getattr(state.apps[context.launched_app], f"resident_{memory_class}") > 0
+        )
         return replace(
-            partial_reclaim(state, target_pages, groups),
+            partial_reclaim(state, target_pages, groups, context),
             selection_cost=self.decision_cost,
         )

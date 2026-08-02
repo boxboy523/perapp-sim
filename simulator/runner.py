@@ -16,9 +16,10 @@ from simulator.config import (
     make_run_id,
     write_resolved_config,
 )
-from simulator.engine import SimulationEngine
+from simulator.engine import LaunchResult, SimulationEngine
 from simulator.logging import write_event_log
-from simulator.metrics import aggregate_metrics, write_metrics
+from simulator.metrics import PolicyMetrics, aggregate_metrics, write_metrics
+from simulator.model import AppProfile, SimulationState
 from simulator.policies import (
     GlobalLruPolicy,
     HierarchicalPolicy,
@@ -31,6 +32,9 @@ from simulator.policies import (
     TwoQPolicy,
 )
 from simulator.workload import (
+    LaunchAccessEvent,
+    LaunchRecord,
+    TraceStatistics,
     generate_access_trace,
     generate_app_profiles_for_ids,
     generate_synthetic_launch_records,
@@ -57,16 +61,15 @@ def run_experiment(config_path: str | Path) -> Path:
     return run_resolved_experiment(config, source_path)
 
 
-def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -> Path:
-    """Run one already-resolved immutable experiment configuration."""
-    source_path = Path(source_path)
+def _prepare_workload(
+    config: ExperimentConfig,
+) -> tuple[
+    tuple[LaunchRecord, ...],
+    dict[str, AppProfile],
+    tuple[LaunchAccessEvent, ...],
+]:
     if config.workload.source == "synthetic":
         records = generate_synthetic_launch_records(config)
-        app_ids = tuple(sorted({record.app_id for record in records}))
-        profiles = generate_app_profiles_for_ids(
-            config, app_ids, profile_frequencies(records)
-        )
-        events = generate_access_trace(config, profiles, records)
     else:
         records = load_lsapp_trace(
             config.workload.input_path,
@@ -74,11 +77,73 @@ def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -
             config.workload.max_events,
             config.workload.lsapp_event_types,
         )
-        app_ids = tuple(sorted({record.app_id for record in records}))
-        profiles = generate_app_profiles_for_ids(
-            config, app_ids, profile_frequencies(records)
-        )
-        events = generate_access_trace(config, profiles, records)
+    app_ids = tuple(sorted({record.app_id for record in records}))
+    profiles = generate_app_profiles_for_ids(
+        config, app_ids, profile_frequencies(records)
+    )
+    return records, profiles, generate_access_trace(config, profiles, records)
+
+
+def _make_policy(config: ExperimentConfig, policy_name: str) -> ReclaimPolicy:
+    if policy_name == "lru":
+        return GlobalLruPolicy(config.policy.lru)
+    if policy_name == "perapp":
+        return PerAppPolicy(config.policy.perapp)
+    if policy_name == "perapp-old-first":
+        return PerAppOldFirstPolicy(config.policy.perapp)
+    if policy_name == "2q":
+        return TwoQPolicy(config.policy.two_q)
+    if policy_name == "2q-old-first":
+        return TwoQOldFirstPolicy(config.policy.two_q)
+    if policy_name == "hierarchical":
+        return HierarchicalPolicy(config.policy.hierarchical, config.policy.two_q)
+    if policy_name == "oracle-app":
+        return OracleAppPolicy(config.policy.oracle.decision_cost)
+    if policy_name == "oracle-page":
+        return OraclePagePolicy(config.policy.oracle.decision_cost)
+    raise ValueError(f"policy {policy_name!r} is not implemented")
+
+
+def _execute_policy(
+    config: ExperimentConfig,
+    profiles: dict[str, AppProfile],
+    events: tuple[LaunchAccessEvent, ...],
+    policy_name: str,
+    *,
+    capture_snapshots: bool,
+) -> tuple[tuple[LaunchResult, ...], tuple[SimulationState, ...]]:
+    engine = SimulationEngine(config, profiles, _make_policy(config, policy_name))
+    engine.prepare(events)
+    results: list[LaunchResult] = []
+    snapshots: list[SimulationState] = []
+    for event in events:
+        results.append(engine.step(event))
+        if capture_snapshots:
+            snapshots.append(deepcopy(engine.state))
+    return tuple(results), tuple(snapshots)
+
+
+def simulate_resolved_metrics(
+    config: ExperimentConfig,
+) -> tuple[dict[str, PolicyMetrics], TraceStatistics]:
+    """Run policies without event logs or plots for aggregate experiments."""
+    records, profiles, events = _prepare_workload(config)
+    results_by_policy: dict[str, tuple[LaunchResult, ...]] = {}
+    for policy_name in config.experiment.policies:
+        results_by_policy[policy_name] = _execute_policy(
+            config,
+            profiles,
+            events,
+            policy_name,
+            capture_snapshots=False,
+        )[0]
+    return aggregate_metrics(results_by_policy), trace_statistics(records)
+
+
+def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -> Path:
+    """Run one already-resolved immutable experiment configuration."""
+    source_path = Path(source_path)
+    records, profiles, events = _prepare_workload(config)
     run_directory = config.experiment.output_dir / make_run_id(config)
     run_directory.mkdir(parents=True, exist_ok=True)
     statistics = trace_statistics(records)
@@ -117,40 +182,20 @@ def run_resolved_experiment(config: ExperimentConfig, source_path: str | Path) -
     (run_directory / "metadata.json").write_text(
         json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    results_by_policy = {}
+    results_by_policy: dict[str, tuple[LaunchResult, ...]] = {}
     for policy_name in config.experiment.policies:
-        policy: ReclaimPolicy
-        if policy_name == "lru":
-            policy = GlobalLruPolicy(config.policy.lru)
-        elif policy_name == "perapp":
-            policy = PerAppPolicy(config.policy.perapp)
-        elif policy_name == "perapp-old-first":
-            policy = PerAppOldFirstPolicy(config.policy.perapp)
-        elif policy_name == "2q":
-            policy = TwoQPolicy(config.policy.two_q)
-        elif policy_name == "2q-old-first":
-            policy = TwoQOldFirstPolicy(config.policy.two_q)
-        elif policy_name == "hierarchical":
-            policy = HierarchicalPolicy(config.policy.hierarchical, config.policy.two_q)
-        elif policy_name == "oracle-app":
-            policy = OracleAppPolicy(config.policy.oracle.decision_cost)
-        elif policy_name == "oracle-page":
-            policy = OraclePagePolicy(config.policy.oracle.decision_cost)
-        else:
-            raise ValueError(f"policy {policy_name!r} is not implemented")
-        engine = SimulationEngine(config, profiles, policy)
-        engine.prepare(events)
-        results = []
-        snapshots = []
-        for event in events:
-            results.append(engine.step(event))
-            snapshots.append(deepcopy(engine.state))
-        results_tuple = tuple(results)
-        results_by_policy[policy.name] = results_tuple
+        results, snapshots = _execute_policy(
+            config,
+            profiles,
+            events,
+            policy_name,
+            capture_snapshots=True,
+        )
+        results_by_policy[policy_name] = results
         write_event_log(
-            results_tuple,
-            tuple(snapshots),
-            run_directory / "events" / f"{policy.name}.jsonl",
+            results,
+            snapshots,
+            run_directory / "events" / f"{policy_name}.jsonl",
             include_apps=config.logging.include_app_snapshots,
             snapshot_interval=config.logging.snapshot_interval_events,
         )

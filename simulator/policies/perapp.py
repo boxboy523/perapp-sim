@@ -25,7 +25,11 @@ class PerAppPolicy(PolicyBase):
             for memory_class in self.config.reclaim_order
             for app_id in app_ids
         ]
-        return partial_reclaim(state, target_pages, groups)
+        groups.extend(
+            (context.launched_app, memory_class)
+            for memory_class in self.config.reclaim_order
+        )
+        return partial_reclaim(state, target_pages, groups, context)
 
     def _ordered_apps(
         self, state: SimulationState, context: ReclaimContext
@@ -72,4 +76,8 @@ class PerAppOldFirstPolicy(PerAppPolicy):
             for app_id in app_ids
             for memory_class in self.config.reclaim_order
         ]
-        return partial_reclaim(state, target_pages, groups)
+        groups.extend(
+            (context.launched_app, memory_class)
+            for memory_class in self.config.reclaim_order
+        )
+        return partial_reclaim(state, target_pages, groups, context)

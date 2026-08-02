@@ -60,6 +60,33 @@ def test_global_clock_gives_referenced_segments_a_second_chance() -> None:
     assert decision.victims[0].segment_id == "app-b:file_cold:0"
 
 
+def test_global_clock_uses_unaccessed_launched_pages_only_as_fallback() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    clock_config = config.policy.lru.model_copy(update={"group_granularity_pages": 1})
+    policy = GlobalLruPolicy(clock_config)
+
+    decision = policy.reclaim(
+        state,
+        22,
+        ReclaimContext(
+            step=5,
+            launched_app="app-c",
+            protected_pages={"file_hot": 5, "file_cold": 3},
+        ),
+    )
+
+    assert all(victim.app_id != "app-c" for victim in decision.victims[:-2])
+    assert (
+        sum(victim.pages for victim in decision.victims if victim.app_id != "app-c")
+        == 20
+    )
+    assert (
+        sum(victim.pages for victim in decision.victims if victim.app_id == "app-c")
+        == 2
+    )
+
+
 def test_perapp_uses_only_current_frequency_and_recency() -> None:
     state = state_with_resident_apps()
     state.apps["app-a"].launches = 10
@@ -74,6 +101,26 @@ def test_perapp_uses_only_current_frequency_and_recency() -> None:
 
     assert decision.victims[0].app_id == "app-b"
     assert decision.victims[0].memory_class == "file_cold"
+
+
+def test_perapp_keeps_launched_app_as_protected_fallback() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+
+    decision = PerAppPolicy(config.policy.perapp).reclaim(
+        state,
+        22,
+        ReclaimContext(
+            step=10,
+            launched_app="app-c",
+            protected_pages={"file_hot": 5, "file_cold": 3},
+        ),
+    )
+
+    assert all(victim.app_id != "app-c" for victim in decision.victims[:-1])
+    assert decision.victims[-1].app_id == "app-c"
+    assert decision.victims[-1].memory_class == "file_cold"
+    assert decision.victims[-1].pages == 2
 
 
 def test_perapp_reclaims_other_apps_cold_before_low_priority_hot() -> None:

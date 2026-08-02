@@ -257,6 +257,29 @@ Select a user and the maximum number of `Opened` events without editing the conf
 ./scripts/run-lsapp.sh --user 10 --events 1000
 ```
 
+Run every available user independently and aggregate online-policy winners:
+
+```sh
+./scripts/run-lsapp.sh --all-users --events 500 --workers 4
+```
+
+`--workers` sets the number of CPU worker processes. Each user workload is an
+independent task, so this mode uses multiple CPU cores while preserving stable
+input and aggregation order. Use `--workers 1` for sequential execution.
+
+This summary-only mode does not write hundreds of per-step JSONL logs or plots. It
+writes the following compact outputs under `outputs/lsapp-all-users-500/`:
+
+```text
+winner-summary.json    overall win/tie ratios and mean per-launch regret
+per-user-winners.csv   winner, latency, and Oracle regret for each user
+manifest.json          per-user config hash and every policy's total latency
+```
+
+Oracle policies are excluded from winner selection and used only as the regret
+baseline. Ties are recorded explicitly rather than broken arbitrarily. Generate a
+full event log for an interesting user afterward with `--user`.
+
 The script enters `nix develop`, checks out the pinned LSApp commit, verifies the
 dataset checksum, preprocesses it, and runs `configs/lsapp.toml`. The equivalent
 manual commands are:

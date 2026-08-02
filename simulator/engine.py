@@ -168,7 +168,22 @@ class SimulationEngine:
         )
         decision = (
             self.policy.reclaim(
-                self.state, target, ReclaimContext(event.step, event.app_id)
+                self.state,
+                target,
+                ReclaimContext(
+                    event.step,
+                    event.app_id,
+                    {
+                        "file_hot": min(event.file_hot_accessed, app.resident_file_hot),
+                        "file_cold": min(
+                            event.file_cold_accessed, app.resident_file_cold
+                        ),
+                        "anon_hot": min(event.anon_hot_accessed, app.resident_anon_hot),
+                        "anon_cold": min(
+                            event.anon_cold_accessed, app.resident_anon_cold
+                        ),
+                    },
+                ),
             )
             if target
             else ReclaimDecision(0, 0, ())

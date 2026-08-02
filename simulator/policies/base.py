@@ -1,7 +1,7 @@
 """Common reclaim policy contract and decision values."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from simulator.model import SimulationState
@@ -14,6 +14,7 @@ GROUPS = ("anon_cold", "file_cold", "anon_hot", "file_hot")
 class ReclaimContext:
     step: int
     launched_app: str
+    protected_pages: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -70,6 +71,7 @@ def partial_reclaim(
     state: SimulationState,
     target_pages: int,
     ordered_groups: Sequence[tuple[str, str]],
+    context: ReclaimContext | None = None,
 ) -> ReclaimDecision:
     """Build a partial page-group decision in the supplied victim order."""
     remaining = target_pages
@@ -77,7 +79,12 @@ def partial_reclaim(
     victims: list[Victim] = []
     for app_id, memory_class in ordered_groups:
         resident = getattr(state.apps[app_id], f"resident_{memory_class}")
-        pages = min(resident, remaining)
+        protected = (
+            context.protected_pages.get(memory_class, 0)
+            if context is not None and app_id == context.launched_app
+            else 0
+        )
+        pages = min(max(0, resident - protected), remaining)
         scanned += pages
         if pages:
             victims.append(Victim(app_id, memory_class, pages))

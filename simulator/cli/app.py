@@ -50,6 +50,30 @@ def compare(
     typer.echo(run_experiment(config))
 
 
+@app.command("users")
+def users_command(
+    config: Annotated[Path, typer.Option("--config", exists=True, dir_okay=False)],
+    events: Annotated[int, typer.Option("--events", min=1)] = 500,
+    limit: Annotated[int | None, typer.Option("--limit", min=1)] = None,
+    workers: Annotated[int, typer.Option("--workers", min=1)] = 1,
+) -> None:
+    """Run independent LSApp users and aggregate online-policy winners."""
+    from simulator.multi_user import run_all_users
+
+    def report(index: int, total: int, user_id: str) -> None:
+        typer.echo(f"[{index}/{total}] user {user_id}", err=True)
+
+    typer.echo(
+        run_all_users(
+            config,
+            max_events=events,
+            limit=limit,
+            workers=workers,
+            progress=report,
+        )
+    )
+
+
 @app.command("batch")
 def batch_command(
     config: Annotated[Path, typer.Option("--config", exists=True, dir_okay=False)],

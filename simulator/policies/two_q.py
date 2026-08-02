@@ -52,7 +52,13 @@ class TwoQPolicy(AppQueuePolicyBase):
                     for memory_class in self.config.reclaim_order
                     for app_id in active
                 ]
-            tail = partial_reclaim(state, target_pages - reclaimed, remaining_groups)
+            remaining_groups.extend(
+                (context.launched_app, memory_class)
+                for memory_class in self.config.reclaim_order
+            )
+            tail = partial_reclaim(
+                state, target_pages - reclaimed, remaining_groups, context
+            )
             return ReclaimDecision(
                 target_pages,
                 scanned + tail.scanned_pages,
@@ -71,7 +77,11 @@ class TwoQPolicy(AppQueuePolicyBase):
                 for memory_class in self.config.reclaim_order
                 for app_id in inactive + active
             ]
-        return partial_reclaim(state, target_pages, groups)
+        groups.extend(
+            (context.launched_app, memory_class)
+            for memory_class in self.config.reclaim_order
+        )
+        return partial_reclaim(state, target_pages, groups, context)
 
 
 class TwoQOldFirstPolicy(TwoQPolicy):

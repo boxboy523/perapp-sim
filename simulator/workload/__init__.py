@@ -3,6 +3,7 @@
 from simulator.workload.lsapp import (
     LaunchRecord,
     TraceFormatError,
+    TraceStatistics,
     load_lsapp_trace,
     preprocess_lsapp,
     trace_statistics,
@@ -21,6 +22,7 @@ __all__ = [
     "LaunchAccessEvent",
     "LaunchRecord",
     "TraceFormatError",
+    "TraceStatistics",
     "generate_access_trace",
     "generate_app_profiles",
     "generate_app_profiles_for_ids",
