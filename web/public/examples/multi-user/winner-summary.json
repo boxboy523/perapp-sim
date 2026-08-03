@@ -1,0 +1,74 @@
+{
+  "max_events_per_user": 500,
+  "policies": {
+    "2q": {
+      "launch_weighted_oracle_regret": 2461.538653049266,
+      "launch_weighted_penalty": 15480.349177514538,
+      "launch_weighted_win_or_tie_ratio": 0.05498304800971077,
+      "mean_oracle_regret_per_launch": 2410.3387585155956,
+      "mean_penalty_per_launch": 16403.495296053996,
+      "win_or_tie_ratio": 0.08934707903780069,
+      "win_or_tie_users": 26
+    },
+    "2q-old-first": {
+      "launch_weighted_oracle_regret": 1837.8952429785263,
+      "launch_weighted_penalty": 14856.705767443806,
+      "launch_weighted_win_or_tie_ratio": 0.25001883554476584,
+      "mean_oracle_regret_per_launch": 1825.4430472687488,
+      "mean_penalty_per_launch": 15818.599584807149,
+      "win_or_tie_ratio": 0.2852233676975945,
+      "win_or_tie_users": 83
+    },
+    "hierarchical": {
+      "launch_weighted_oracle_regret": 2148.0081503495044,
+      "launch_weighted_penalty": 15166.818674814775,
+      "launch_weighted_win_or_tie_ratio": 0.11698129002553263,
+      "mean_oracle_regret_per_launch": 2129.1079917796624,
+      "mean_penalty_per_launch": 16122.264529318061,
+      "win_or_tie_ratio": 0.13745704467353953,
+      "win_or_tie_users": 40
+    },
+    "lru": {
+      "launch_weighted_oracle_regret": 4066.052553262739,
+      "launch_weighted_penalty": 17084.86307772802,
+      "launch_weighted_win_or_tie_ratio": 0.005592063957138672,
+      "mean_oracle_regret_per_launch": 4070.5815683914007,
+      "mean_penalty_per_launch": 18063.7381059298,
+      "win_or_tie_ratio": 0.030927835051546393,
+      "win_or_tie_users": 9
+    },
+    "perapp": {
+      "launch_weighted_oracle_regret": 2411.0383985601266,
+      "launch_weighted_penalty": 15429.848923025396,
+      "launch_weighted_win_or_tie_ratio": 0.11043489180025952,
+      "mean_oracle_regret_per_launch": 2348.161072620791,
+      "mean_penalty_per_launch": 16341.31761015919,
+      "win_or_tie_ratio": 0.14776632302405499,
+      "win_or_tie_users": 43
+    },
+    "perapp-old-first": {
+      "launch_weighted_oracle_regret": 1621.698959022226,
+      "launch_weighted_penalty": 14640.509483487504,
+      "launch_weighted_win_or_tie_ratio": 0.5006738939349545,
+      "mean_oracle_regret_per_launch": 1618.7408555164939,
+      "mean_penalty_per_launch": 15611.897393054893,
+      "win_or_tie_ratio": 0.5017182130584192,
+      "win_or_tie_users": 146
+    }
+  },
+  "tie_users": 20,
+  "total_launches": 119455,
+  "users": 291,
+  "winner_sets": {
+    "2q": 14,
+    "2q+2q-old-first+hierarchical+lru+perapp+perapp-old-first": 9,
+    "2q+hierarchical": 1,
+    "2q+perapp": 2,
+    "2q-old-first": 66,
+    "2q-old-first+perapp-old-first": 8,
+    "hierarchical": 30,
+    "perapp": 32,
+    "perapp-old-first": 129
+  },
+  "workers": 4
+}

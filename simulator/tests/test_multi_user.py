@@ -38,7 +38,12 @@ max_events = 2
 
     assert summary["users"] == 2
     assert summary["workers"] == 2
+    assert summary["total_launches"] == 4
     assert sum(summary["winner_sets"].values()) == 2
+    for policy in summary["policies"].values():
+        assert "launch_weighted_penalty" in policy
+        assert "launch_weighted_oracle_regret" in policy
+        assert "launch_weighted_win_or_tie_ratio" in policy
     assert {row["user_id"] for row in rows} == {"0", "1"}
     assert (output / "manifest.json").is_file()
     assert not list(output.rglob("*.jsonl"))

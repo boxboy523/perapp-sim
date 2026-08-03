@@ -280,6 +280,20 @@ Oracle policies are excluded from winner selection and used only as the regret
 baseline. Ties are recorded explicitly rather than broken arbitrarily. Generate a
 full event log for an interesting user afterward with `--user`.
 
+The summary keeps both user-weighted and launch-weighted evaluations:
+
+```text
+mean_penalty_per_launch       = mean_u(latency_u / launches_u)
+launch_weighted_penalty       = sum_u(latency_u) / sum_u(launches_u)
+launch_weighted_oracle_regret = sum_u(latency_u - oracle_latency_u)
+                                  / sum_u(launches_u)
+```
+
+The first gives every user equal weight. The launch-weighted values give every
+replayed step equal weight, so longer user traces contribute proportionally more.
+Open `http://localhost:5173/multi-user.html` while the Vite server is running to
+view the bundled 291-user result, or load another `winner-summary.json` there.
+
 The script enters `nix develop`, checks out the pinned LSApp commit, verifies the
 dataset checksum, preprocesses it, and runs `configs/lsapp.toml`. The equivalent
 manual commands are:

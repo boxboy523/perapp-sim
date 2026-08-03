@@ -86,8 +86,12 @@ def run_all_users(
     output.mkdir(parents=True, exist_ok=True)
     winner_sets: Counter[str] = Counter()
     policy_wins: Counter[str] = Counter()
+    policy_win_launches: Counter[str] = Counter()
     per_policy_regret: defaultdict[str, list[float]] = defaultdict(list)
     per_policy_penalty: defaultdict[str, list[float]] = defaultdict(list)
+    policy_total_regret: defaultdict[str, float] = defaultdict(float)
+    policy_total_latency: defaultdict[str, float] = defaultdict(float)
+    total_launches = 0
     rows: list[dict[str, object]] = []
     manifest_runs: list[dict[str, object]] = []
 
@@ -122,14 +126,16 @@ def run_all_users(
             )
             winner_key = "+".join(winners)
             winner_sets[winner_key] += 1
+            launches = statistics.launches
+            total_launches += launches
             for winner in winners:
                 policy_wins[winner] += 1
+                policy_win_launches[winner] += launches
             oracle_latency = min(
                 item.total_simulated_latency
                 for policy, item in metrics.items()
                 if policy.startswith("oracle-")
             )
-            launches = statistics.launches
             rows.append(
                 {
                     "user_id": user_id,
@@ -154,6 +160,10 @@ def run_all_users(
                 }
             )
             for policy, item in online.items():
+                policy_total_latency[policy] += item.total_simulated_latency
+                policy_total_regret[policy] += (
+                    item.total_simulated_latency - oracle_latency
+                )
                 per_policy_regret[policy].append(
                     (item.total_simulated_latency - oracle_latency) / launches
                 )
@@ -168,8 +178,15 @@ def run_all_users(
         policy: {
             "win_or_tie_users": policy_wins[policy],
             "win_or_tie_ratio": policy_wins[policy] / len(user_ids),
+            "launch_weighted_win_or_tie_ratio": (
+                policy_win_launches[policy] / total_launches
+            ),
             "mean_penalty_per_launch": mean(per_policy_penalty[policy]),
             "mean_oracle_regret_per_launch": mean(per_policy_regret[policy]),
+            "launch_weighted_penalty": (policy_total_latency[policy] / total_launches),
+            "launch_weighted_oracle_regret": (
+                policy_total_regret[policy] / total_launches
+            ),
         }
         for policy in sorted(per_policy_penalty)
     }
@@ -177,6 +194,7 @@ def run_all_users(
         "users": len(user_ids),
         "workers": workers,
         "max_events_per_user": max_events,
+        "total_launches": total_launches,
         "tie_users": sum(count for key, count in winner_sets.items() if "+" in key),
         "winner_sets": dict(sorted(winner_sets.items())),
         "policies": policy_summary,
