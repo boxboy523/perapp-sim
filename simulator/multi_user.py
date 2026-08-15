@@ -91,6 +91,8 @@ def run_all_users(
     per_policy_penalty: defaultdict[str, list[float]] = defaultdict(list)
     policy_total_regret: defaultdict[str, float] = defaultdict(float)
     policy_total_latency: defaultdict[str, float] = defaultdict(float)
+    policy_windowed_pages: defaultdict[str, Counter[int]] = defaultdict(Counter)
+    policy_windowed_eligible: defaultdict[str, Counter[int]] = defaultdict(Counter)
     total_launches = 0
     rows: list[dict[str, object]] = []
     manifest_runs: list[dict[str, object]] = []
@@ -164,6 +166,10 @@ def run_all_users(
                 policy_total_regret[policy] += (
                     item.total_simulated_latency - oracle_latency
                 )
+                policy_windowed_pages[policy].update(item.windowed_refault_pages)
+                policy_windowed_eligible[policy].update(
+                    item.windowed_refault_eligible_pages
+                )
                 per_policy_regret[policy].append(
                     (item.total_simulated_latency - oracle_latency) / launches
                 )
@@ -187,6 +193,20 @@ def run_all_users(
             "launch_weighted_oracle_regret": (
                 policy_total_regret[policy] / total_launches
             ),
+            "windowed_refault_pages": dict(
+                sorted(policy_windowed_pages[policy].items())
+            ),
+            "windowed_refault_eligible_pages": dict(
+                sorted(policy_windowed_eligible[policy].items())
+            ),
+            "windowed_refault_rates": {
+                window: (
+                    pages / policy_windowed_eligible[policy][window]
+                    if policy_windowed_eligible[policy][window]
+                    else None
+                )
+                for window, pages in sorted(policy_windowed_pages[policy].items())
+            },
         }
         for policy in sorted(per_policy_penalty)
     }

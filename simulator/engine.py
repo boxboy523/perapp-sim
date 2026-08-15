@@ -1,5 +1,6 @@
 """Shared page-count simulation event loop."""
 
+from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -12,6 +13,25 @@ from simulator.policies import (
     ReclaimPolicy,
 )
 from simulator.workload import LaunchAccessEvent
+
+
+@dataclass
+class EvictionCohort:
+    eviction_step: int | None
+    pages: int
+
+
+@dataclass(frozen=True)
+class RefaultMatch:
+    app_id: str
+    memory_class: str
+    eviction_step: int
+    refault_step: int
+    pages: int
+
+    @property
+    def distance_events(self) -> int:
+        return self.refault_step - self.eviction_step
 
 
 @dataclass(frozen=True)
@@ -32,6 +52,8 @@ class LaunchResult:
     required_anon_refault: int
     hot_refault_pages: int
     cold_refault_pages: int
+    refault_matches: tuple[RefaultMatch, ...]
+    refault_windows_events: tuple[int, ...]
     new_anon_pages: int
     reclaim: ReclaimDecision
     reclaim_latency: float
@@ -80,6 +102,21 @@ class LaunchResult:
                 "hot_pages": self.hot_refault_pages,
                 "cold_pages": self.cold_refault_pages,
                 "latency": self.refault_latency,
+                "eviction_matches": [
+                    {
+                        **asdict(match),
+                        "distance_events": match.distance_events,
+                    }
+                    for match in self.refault_matches
+                ],
+                "windowed_pages": {
+                    str(window): sum(
+                        match.pages
+                        for match in self.refault_matches
+                        if match.distance_events <= window
+                    )
+                    for window in self.refault_windows_events
+                },
             },
             "launch_penalty": self.reclaim_latency + self.refault_latency,
             "cumulative": {
@@ -141,6 +178,21 @@ class SimulationEngine:
                 for app_id, profile in profiles.items()
             },
         )
+        self._eviction_cohorts: defaultdict[tuple[str, str], deque[EvictionCohort]] = (
+            defaultdict(deque)
+        )
+        for app_id, app in self.state.apps.items():
+            for memory_class in (
+                "file_hot",
+                "file_cold",
+                "anon_hot",
+                "anon_cold",
+            ):
+                pages = getattr(app, f"evicted_{memory_class}")
+                if pages:
+                    self._eviction_cohorts[(app_id, memory_class)].append(
+                        EvictionCohort(None, pages)
+                    )
 
     def run(self, events: tuple[LaunchAccessEvent, ...]) -> tuple[LaunchResult, ...]:
         self.prepare(events)
@@ -188,8 +240,8 @@ class SimulationEngine:
             if target
             else ReclaimDecision(0, 0, ())
         )
-        self._apply_reclaim(decision)
-        self._apply_refault(app, event)
+        self._apply_reclaim(decision, event.step)
+        refault_matches = self._apply_refault(app, event)
         self._apply_new_anon(app, event.new_anon_pages)
         reclaim_latency = self.cost_model.reclaim_latency(decision)
         refault_latency = self.cost_model.refault_latency(file_refault, anon_refault)
@@ -231,6 +283,8 @@ class SimulationEngine:
             required_anon_refault=anon_refault,
             hot_refault_pages=file_hot_refault + anon_hot_refault,
             cold_refault_pages=file_cold_refault + anon_cold_refault,
+            refault_matches=refault_matches,
+            refault_windows_events=self.config.metrics.refault_windows_events,
             new_anon_pages=event.new_anon_pages,
             reclaim=decision,
             reclaim_latency=reclaim_latency,
@@ -242,29 +296,57 @@ class SimulationEngine:
             cumulative_latency=self.cumulative_latency,
         )
 
-    def _apply_reclaim(self, decision: ReclaimDecision) -> None:
+    def _apply_reclaim(self, decision: ReclaimDecision, step: int) -> None:
         for victim in decision.victims:
             app = self.state.apps[victim.app_id]
             resident_name = f"resident_{victim.memory_class}"
             evicted_name = f"evicted_{victim.memory_class}"
             setattr(app, resident_name, getattr(app, resident_name) - victim.pages)
             setattr(app, evicted_name, getattr(app, evicted_name) + victim.pages)
+            self._eviction_cohorts[(victim.app_id, victim.memory_class)].append(
+                EvictionCohort(step, victim.pages)
+            )
             self.state.free_pages += victim.pages
 
-    def _apply_refault(self, app: AppMemoryState, event: LaunchAccessEvent) -> None:
+    def _apply_refault(
+        self, app: AppMemoryState, event: LaunchAccessEvent
+    ) -> tuple[RefaultMatch, ...]:
         accesses = {
             "file_hot": event.file_hot_accessed,
             "file_cold": event.file_cold_accessed,
             "anon_hot": event.anon_hot_accessed,
             "anon_cold": event.anon_cold_accessed,
         }
+        matches: list[RefaultMatch] = []
         for memory_class, accessed in accesses.items():
             evicted_name = f"evicted_{memory_class}"
             resident_name = f"resident_{memory_class}"
             pages = min(accessed, getattr(app, evicted_name))
+            remaining = pages
+            cohorts = self._eviction_cohorts[(app.profile.app_id, memory_class)]
+            while remaining:
+                if not cohorts:
+                    raise AssertionError("evicted page has no matching eviction cohort")
+                cohort = cohorts[0]
+                matched = min(remaining, cohort.pages)
+                if cohort.eviction_step is not None:
+                    matches.append(
+                        RefaultMatch(
+                            app.profile.app_id,
+                            memory_class,
+                            cohort.eviction_step,
+                            event.step,
+                            matched,
+                        )
+                    )
+                cohort.pages -= matched
+                remaining -= matched
+                if cohort.pages == 0:
+                    cohorts.popleft()
             setattr(app, evicted_name, getattr(app, evicted_name) - pages)
             setattr(app, resident_name, getattr(app, resident_name) + pages)
             self.state.free_pages -= pages
+        return tuple(matches)
 
     def _apply_new_anon(self, app: AppMemoryState, pages: int) -> None:
         if pages == 0:

@@ -30,6 +30,9 @@ class PolicyMetrics:
     p50_launch_penalty: float
     p95_launch_penalty: float
     p99_launch_penalty: float
+    windowed_refault_pages: dict[int, int]
+    windowed_refault_eligible_pages: dict[int, int]
+    windowed_refault_rates: dict[int, float | None]
     oracle_regret: float | None = None
 
 
@@ -42,6 +45,26 @@ def aggregate_metrics(
             [result.reclaim_latency + result.refault_latency for result in results],
             dtype=np.float64,
         )
+        windows = results[0].refault_windows_events if results else ()
+        final_step = results[-1].step if results else -1
+        windowed_pages = {
+            window: sum(
+                match.pages
+                for result in results
+                for match in result.refault_matches
+                if match.eviction_step <= final_step - window
+                and match.distance_events <= window
+            )
+            for window in windows
+        }
+        eligible_pages = {
+            window: sum(
+                result.reclaim.reclaimed_pages
+                for result in results
+                if result.step <= final_step - window
+            )
+            for window in windows
+        }
         metrics[policy] = PolicyMetrics(
             policy=policy,
             total_launches=len(results),
@@ -73,6 +96,16 @@ def aggregate_metrics(
             p99_launch_penalty=float(np.percentile(penalties, 99))
             if len(penalties)
             else 0.0,
+            windowed_refault_pages=windowed_pages,
+            windowed_refault_eligible_pages=eligible_pages,
+            windowed_refault_rates={
+                window: (
+                    windowed_pages[window] / eligible_pages[window]
+                    if eligible_pages[window]
+                    else None
+                )
+                for window in windows
+            },
         )
     oracle = min(
         (item for name, item in metrics.items() if name.startswith("oracle-")),

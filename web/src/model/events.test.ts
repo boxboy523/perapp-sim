@@ -27,6 +27,8 @@ const event = {
     hot_pages: 1,
     cold_pages: 0,
     latency: 3,
+    eviction_matches: [],
+    windowed_pages: { "1": 0, "5": 0 },
   },
   memory_after: { free_pages: 9, used_pages: 1 },
   launch_penalty: 3,

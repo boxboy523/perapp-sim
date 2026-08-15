@@ -497,6 +497,9 @@ export function eventSummary(
     `required: file refault ${event.required_pages.file_refault}, anon refault ${event.required_pages.anon_refault}, new anon ${event.required_pages.new_anon}`,
     `reclaim: ${event.reclaim.actual_pages}/${event.reclaim.target_pages} pages, over ${event.reclaim.over_reclaim_pages}, scanned ${event.reclaim.scanned_pages}`,
     `refault: file ${event.refault.file_pages}, anon ${event.refault.anon_pages}`,
+    `windowed refault: ${Object.entries(event.refault.windowed_pages)
+      .map(([window, pages]) => `≤${window} ticks ${pages}`)
+      .join(", ")}`,
   ];
   lines.push(
     showCostBreakdown

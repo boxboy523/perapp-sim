@@ -55,13 +55,21 @@
     },
     "refault": {
       "type": "object",
-      "required": ["file_pages", "anon_pages", "hot_pages", "cold_pages", "latency"],
+      "required": ["file_pages", "anon_pages", "hot_pages", "cold_pages", "latency", "eviction_matches", "windowed_pages"],
       "properties": {
         "file_pages": {"type": "integer", "minimum": 0},
         "anon_pages": {"type": "integer", "minimum": 0},
         "hot_pages": {"type": "integer", "minimum": 0},
         "cold_pages": {"type": "integer", "minimum": 0},
-        "latency": {"type": "number", "minimum": 0}
+        "latency": {"type": "number", "minimum": 0},
+        "eviction_matches": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/refaultMatch"}
+        },
+        "windowed_pages": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        }
       }
     },
     "launch_penalty": {"type": "number", "minimum": 0},
@@ -93,6 +101,18 @@
         "pages": {"type": "integer", "minimum": 0},
         "whole_app_batch": {"type": "boolean"},
         "segment_id": {"type": ["string", "null"]}
+      }
+    },
+    "refaultMatch": {
+      "type": "object",
+      "required": ["app_id", "memory_class", "eviction_step", "refault_step", "pages", "distance_events"],
+      "properties": {
+        "app_id": {"type": "string"},
+        "memory_class": {"enum": ["file_hot", "file_cold", "anon_hot", "anon_cold"]},
+        "eviction_step": {"type": "integer", "minimum": 0},
+        "refault_step": {"type": "integer", "minimum": 0},
+        "pages": {"type": "integer", "minimum": 1},
+        "distance_events": {"type": "integer", "minimum": 1}
       }
     },
     "app": {

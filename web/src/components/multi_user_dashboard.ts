@@ -19,6 +19,7 @@ export class MultiUserDashboard {
       <section id="overview" class="metric-cards"></section>
       <section class="panel"><h2>Launch-weighted ranking</h2><p class="metric-note">Lower penalty and Oracle regret are better. Launch weighting gives each replayed step equal influence.</p><div id="weighted-ranking" class="ranking"></div></section>
       <section class="panel"><h2>User-weighted vs launch-weighted</h2><div class="table-scroll"><table><thead><tr><th>Policy</th><th>Win/tie users</th><th>User win rate</th><th>Launch-weighted win rate</th><th>User-mean penalty</th><th>Launch-weighted penalty</th><th>Weighted Oracle regret</th></tr></thead><tbody id="policy-table"></tbody></table></div></section>
+      <section class="panel"><h2>Windowed refault rate</h2><p class="metric-note">An eviction counts only when its full observation window fits inside the trace. Lower is better.</p><div id="windowed-refault" class="table-scroll"></div></section>
       <section class="panel"><h2>Winner sets</h2><div id="winner-sets" class="winner-grid"></div></section>`;
     this.root
       .querySelector<HTMLInputElement>("#summary-file")
@@ -97,6 +98,23 @@ export class MultiUserDashboard {
         .sort(([, a], [, b]) => b - a)
         .map(([name, count]) => this.card(name, `${count} users`)),
     );
+
+    const windows = Object.keys(ranking[0]?.[1].windowed_refault_rates ?? {})
+      .map(Number)
+      .sort((a, b) => a - b);
+    const windowed = document.createElement("table");
+    windowed.innerHTML = `<thead><tr><th>Policy</th>${windows.map((window) => `<th>≤ ${window} ticks</th>`).join("")}</tr></thead><tbody>${ranking
+      .map(
+        ([name, item]) =>
+          `<tr><th>${name}</th>${windows
+            .map((window) => {
+              const rate = item.windowed_refault_rates[String(window)];
+              return `<td>${rate === null || rate === undefined ? "n/a" : percent.format(rate)}</td>`;
+            })
+            .join("")}</tr>`,
+      )
+      .join("")}</tbody>`;
+    this.root.querySelector("#windowed-refault")?.replaceChildren(windowed);
   }
 
   private card(label: string, value: string): HTMLElement {

@@ -451,6 +451,25 @@
       "title": "MemoryBehaviorSection",
       "type": "object"
     },
+    "MetricsSection": {
+      "additionalProperties": false,
+      "properties": {
+        "refault_windows_events": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "minItems": 1,
+          "title": "Refault Windows Events",
+          "type": "array"
+        }
+      },
+      "required": [
+        "refault_windows_events"
+      ],
+      "title": "MetricsSection",
+      "type": "object"
+    },
     "OraclePolicySection": {
       "additionalProperties": false,
       "properties": {
@@ -833,6 +852,9 @@
     "memory_behavior": {
       "$ref": "#/$defs/MemoryBehaviorSection"
     },
+    "metrics": {
+      "$ref": "#/$defs/MetricsSection"
+    },
     "policy": {
       "$ref": "#/$defs/PolicySections"
     },
@@ -867,6 +889,7 @@
     "cost",
     "policy",
     "logging",
+    "metrics",
     "visualization"
   ],
   "title": "ExperimentConfig",

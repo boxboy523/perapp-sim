@@ -57,6 +57,15 @@ export interface LaunchEvent {
     hot_pages: number;
     cold_pages: number;
     latency: number;
+    eviction_matches: {
+      app_id: string;
+      memory_class: MemoryClass;
+      eviction_step: number;
+      refault_step: number;
+      pages: number;
+      distance_events: number;
+    }[];
+    windowed_pages: Record<string, number>;
   };
   memory_after: { free_pages: number; used_pages: number };
   launch_penalty: number;
@@ -98,6 +107,7 @@ export function validateLaunchEvent(value: unknown): LaunchEvent {
   const reclaim = record(root["reclaim"], "reclaim");
   const cumulative = record(root["cumulative"], "cumulative");
   const memoryAfter = record(root["memory_after"], "memory_after");
+  const refault = record(root["refault"], "refault");
   numberValue(root, "step");
   stringValue(root, "policy");
   stringValue(root, "launched_app");
@@ -109,6 +119,10 @@ export function validateLaunchEvent(value: unknown): LaunchEvent {
   if (!Array.isArray(reclaim["victims"])) {
     throw new Error("reclaim.victims must be an array");
   }
+  if (!Array.isArray(refault["eviction_matches"])) {
+    throw new Error("refault.eviction_matches must be an array");
+  }
+  record(refault["windowed_pages"], "refault.windowed_pages");
   if (root["apps"] !== undefined && !Array.isArray(root["apps"])) {
     throw new Error("apps must be an array when present");
   }

@@ -1,5 +1,6 @@
 from simulator.config import load_config
 from simulator.engine import SimulationEngine
+from simulator.metrics import aggregate_metrics
 from simulator.model import AppProfile
 from simulator.policies import GlobalLruPolicy, OraclePagePolicy
 from simulator.workload import LaunchAccessEvent
@@ -106,3 +107,42 @@ def test_oracle_page_has_lower_refault_on_small_deterministic_trace() -> None:
     assert sum(result.required_file_refault for result in oracle_results) < sum(
         result.required_file_refault for result in lru_results
     )
+
+
+def test_windowed_refault_tracks_eviction_distance_and_censoring() -> None:
+    config = load_config("configs/default.toml")
+    system = config.system.model_copy(
+        update={
+            "capacity_pages": 20,
+            "low_watermark_ratio": 0.2,
+            "high_watermark_ratio": 0.4,
+        }
+    )
+    metrics_config = config.metrics.model_copy(
+        update={"refault_windows_events": (1, 2)}
+    )
+    config = config.model_copy(update={"system": system, "metrics": metrics_config})
+    profiles = {
+        app_id: AppProfile(app_id, 10, 0, 0, 0.0, 1.0, 0.0)
+        for app_id in ("app-a", "app-b")
+    }
+    engine = SimulationEngine(config, profiles, GlobalLruPolicy(config.policy.lru))
+
+    results = engine.run(
+        (
+            event(0, "app-a", file_hot=10),
+            event(1, "app-b", file_hot=10),
+            event(2, "app-a", file_hot=10),
+            event(3, "app-a"),
+        )
+    )
+    matches = results[2].refault_matches
+    metrics = aggregate_metrics({"lru": results})["lru"]
+
+    assert len(matches) == 1
+    assert matches[0].eviction_step == 1
+    assert matches[0].distance_events == 1
+    assert matches[0].pages == 8
+    assert metrics.windowed_refault_pages == {1: 8, 2: 8}
+    assert metrics.windowed_refault_eligible_pages == {1: 16, 2: 8}
+    assert metrics.windowed_refault_rates == {1: 0.5, 2: 1.0}

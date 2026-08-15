@@ -102,6 +102,9 @@ include_app_snapshots = true
 include_page_group_details = true
 snapshot_interval_events = 1
 
+[metrics]
+refault_windows_events = [1, 5, 10, 20, 50, 100]
+
 [visualization]
 default_policy = "lru"
 playback_events_per_second = 2.0

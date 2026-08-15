@@ -177,6 +177,19 @@ class LoggingSection(ConfigModel):
     snapshot_interval_events: PositiveInt
 
 
+class MetricsSection(ConfigModel):
+    refault_windows_events: tuple[PositiveInt, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_refault_windows(self) -> "MetricsSection":
+        if (
+            tuple(sorted(set(self.refault_windows_events)))
+            != self.refault_windows_events
+        ):
+            raise ValueError("refault windows must be unique and strictly increasing")
+        return self
+
+
 class VisualizationSection(ConfigModel):
     default_policy: PolicyName
     playback_events_per_second: PositiveFloat
@@ -203,6 +216,7 @@ class ExperimentConfig(ConfigModel):
     cost: CostSection
     policy: PolicySections
     logging: LoggingSection
+    metrics: MetricsSection
     visualization: VisualizationSection
     sweep: SweepSection | None = None
 

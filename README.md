@@ -107,6 +107,33 @@ page-group granularity rather than allocating individual page objects.
 Latency values use the configured unit. The defaults are synthetic `normalized`
 units and must not be interpreted as measured milliseconds.
 
+### Windowed refault metric
+
+The simulator also measures whether a page reclaimed at step `t` is loaded again
+within a configured event window:
+
+```text
+windowed_refault(page, W) = 1 when 0 < refault_step - eviction_step <= W
+
+windowed_refault_rate(W)
+= matched refault pages whose eviction has a complete W-step observation period
+  / reclaimed pages with a complete W-step observation period
+```
+
+Configure the windows in `configs/default.toml`:
+
+```toml
+[metrics]
+refault_windows_events = [1, 5, 10, 20, 50, 100]
+```
+
+Because the memory model tracks aggregate groups rather than individual pages,
+refaults consume `(app, memory class)` eviction cohorts oldest-first. Pages that
+were nonresident before the simulation are consumed but never counted as simulator
+reclaim refaults. Evictions too close to the trace end to observe the full window
+are excluded from both the numerator and denominator. Summary JSON/CSV records the
+matched pages, eligible pages, and rate for each window.
+
 ## Reclaim policies
 
 Every policy receives the same pre-generated access event and reclaim target. For a

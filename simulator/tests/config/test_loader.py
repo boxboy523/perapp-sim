@@ -172,6 +172,16 @@ def test_rejects_unknown_fields(raw_config: dict[str, Any]) -> None:
         validate(raw_config)
 
 
+@pytest.mark.parametrize("windows", [[5, 1], [1, 1], [0, 1], []])
+def test_rejects_invalid_refault_windows(
+    raw_config: dict[str, Any], windows: list[int]
+) -> None:
+    raw_config["metrics"]["refault_windows_events"] = windows
+
+    with pytest.raises(ValidationError):
+        validate(raw_config)
+
+
 def test_load_error_includes_file_context(tmp_path: Path) -> None:
     invalid_path = tmp_path / "invalid.toml"
     invalid_path.write_text("not valid toml = [", encoding="utf-8")

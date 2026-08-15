@@ -43,6 +43,7 @@ page sharing, GC, background service, 실제 storage throughput과 압축 throug
 - parameter sweep와 manifest
 - LSApp 전체 사용자 summary-only 실행 및 CPU multi-process 병렬화
 - 사용자 균등 통계와 launch 수 가중 통계
+- eviction cohort 기반 windowed refault 통계
 - vanilla TypeScript event replay/playground
 - multi-user 통계 페이지
 
@@ -410,6 +411,30 @@ penalty다. `anon_refault_cost_per_page = 1.20`은 swap-in/decompression 성격�
 - reclaim/refault/total latency
 - launch penalty mean/p50/p95/p99
 - cumulative latency와 Oracle regret
+- 설정된 tick window별 refault pages, 관찰 가능 reclaim pages와 rate
+
+### Windowed refault
+
+기존의 모든 refault page 수는 유지하고, 시뮬레이션 중 reclaim된 page가 일정 tick
+안에 다시 적재되는지를 별도 지표로 기록한다.
+
+```text
+windowed_refault(page, W) = 1
+if 0 < refault_step - eviction_step <= W
+
+windowed_refault_rate(W)
+= W tick 전체를 관찰할 수 있는 eviction 중 W 이내 refault된 pages
+ / W tick 전체를 관찰할 수 있는 reclaimed pages
+```
+
+window 목록은 `[metrics].refault_windows_events`에 오름차순·중복 없이 설정한다.
+기본값은 `[1, 5, 10, 20, 50, 100]`이다. trace 끝에서 W tick을 관찰할 수 없는
+eviction은 numerator와 denominator에서 모두 제외한다.
+
+현재 aggregate page model에는 개별 identity가 없으므로 `(app_id, memory_class)`별
+eviction cohort를 FIFO(oldest-first)로 소비한다. 최초부터 nonresident였던 page는
+step이 없는 초기 cohort로 관리하고 windowed refault에 포함하지 않는다. 이 근사를
+실제 per-page identity 결과처럼 표현하지 않는다.
 
 ## Event log와 웹 UI
 
@@ -559,6 +584,7 @@ simulator summarize outputs/memory-pressure-sweep
 - JSON schema/runtime parser
 - 동일 seed 결과 재현
 - multi-process 결과의 안정적 순서와 weighted aggregation
+- windowed refault cohort matching과 trace-end censoring
 
 테스트는 현재 시각이나 hostname을 결과 assertion에 사용하지 않는다.
 

@@ -63,6 +63,9 @@
     "new_anon_initial_class": "cold",
     "transient_pages_enabled": false
   },
+  "metrics": {
+    "refault_windows_events": [1, 5, 10, 20, 50, 100]
+  },
   "policy": {
     "2q": {
       "demotion_after_events": 100,

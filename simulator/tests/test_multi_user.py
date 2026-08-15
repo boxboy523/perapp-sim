@@ -44,6 +44,7 @@ max_events = 2
         assert "launch_weighted_penalty" in policy
         assert "launch_weighted_oracle_regret" in policy
         assert "launch_weighted_win_or_tie_ratio" in policy
+        assert "windowed_refault_rates" in policy
     assert {row["user_id"] for row in rows} == {"0", "1"}
     assert (output / "manifest.json").is_file()
     assert not list(output.rglob("*.jsonl"))

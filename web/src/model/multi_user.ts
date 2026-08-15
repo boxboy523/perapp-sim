@@ -6,6 +6,9 @@ export interface PolicyAggregate {
   mean_oracle_regret_per_launch: number;
   launch_weighted_penalty: number;
   launch_weighted_oracle_regret: number;
+  windowed_refault_pages: Record<string, number>;
+  windowed_refault_eligible_pages: Record<string, number>;
+  windowed_refault_rates: Record<string, number | null>;
 }
 
 export interface MultiUserSummary {
@@ -30,6 +33,20 @@ function objectField(value: unknown, name: string): Record<string, unknown> {
     throw new Error(`invalid multi-user summary: ${name} must be an object`);
   }
   return value as Record<string, unknown>;
+}
+
+function numberRecord(
+  value: unknown,
+  name: string,
+  nullable = false,
+): Record<string, number | null> {
+  const object = objectField(value, name);
+  return Object.fromEntries(
+    Object.entries(object).map(([key, item]) => {
+      if (nullable && item === null) return [key, null];
+      return [key, numberField(item, `${name}.${key}`)];
+    }),
+  );
 }
 
 export function parseMultiUserSummary(text: string): MultiUserSummary {
@@ -66,6 +83,19 @@ export function parseMultiUserSummary(text: string): MultiUserSummary {
       launch_weighted_oracle_regret: numberField(
         policy["launch_weighted_oracle_regret"],
         `${name}.launch_weighted_oracle_regret`,
+      ),
+      windowed_refault_pages: numberRecord(
+        policy["windowed_refault_pages"],
+        `${name}.windowed_refault_pages`,
+      ) as Record<string, number>,
+      windowed_refault_eligible_pages: numberRecord(
+        policy["windowed_refault_eligible_pages"],
+        `${name}.windowed_refault_eligible_pages`,
+      ) as Record<string, number>,
+      windowed_refault_rates: numberRecord(
+        policy["windowed_refault_rates"],
+        `${name}.windowed_refault_rates`,
+        true,
       ),
     };
   }
