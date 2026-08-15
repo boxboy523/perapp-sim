@@ -1,3 +1,5 @@
+from statistics import pvariance
+
 import pytest
 
 from simulator.config import load_config
@@ -84,3 +86,36 @@ def test_positive_frequency_correlations_reorder_size_and_hotness() -> None:
     assert profiles["medium"].file_pages <= profiles["frequent"].file_pages
     assert profiles["rare"].file_hot_ratio <= profiles["medium"].file_hot_ratio
     assert profiles["medium"].file_hot_ratio <= profiles["frequent"].file_hot_ratio
+
+
+def test_controlled_profile_changes_dispersion_without_changing_mean() -> None:
+    config = load_config("configs/default.toml")
+
+    def profiles_for(sigma: float) -> dict[str, object]:
+        settings = config.app_profile.model_copy(
+            update={
+                "controlled_profile_enabled": True,
+                "target_mean_total_pages": 80_000,
+                "size_dispersion_sigma": sigma,
+                "override_hot_ratio": 0.4,
+            }
+        )
+        return generate_app_profiles(
+            config.model_copy(update={"app_profile": settings})
+        )
+
+    uniform = profiles_for(0.0)
+    dispersed = profiles_for(1.0)
+    uniform_totals = [
+        profile.file_pages + profile.max_anon_pages for profile in uniform.values()
+    ]
+    dispersed_totals = [
+        profile.file_pages + profile.max_anon_pages for profile in dispersed.values()
+    ]
+
+    assert sum(uniform_totals) / len(uniform_totals) == 80_000
+    assert sum(dispersed_totals) / len(dispersed_totals) == 80_000
+    assert pvariance(uniform_totals) == 0
+    assert pvariance(dispersed_totals) > 0
+    assert all(profile.file_hot_ratio == 0.4 for profile in dispersed.values())
+    assert all(profile.anon_hot_ratio == 0.4 for profile in dispersed.values())

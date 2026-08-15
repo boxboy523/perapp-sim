@@ -29,6 +29,34 @@ def test_sweep_expands_cartesian_product_and_repetition_seeds() -> None:
     assert len({make_run_id(item) for item in expanded}) == 12
 
 
+def test_policy_sensitivity_sweep_controls_three_independent_variables() -> None:
+    config = load_config("configs/experiments/perapp-old-first-sensitivity.toml")
+
+    expanded = expand_sweep(config)
+
+    assert len(expanded) == 81
+    assert config.experiment.policies == (
+        "perapp-old-first",
+        "lru",
+        "oracle-page",
+    )
+    assert {item.system.capacity_pages for item in expanded} == {
+        250_000,
+        375_000,
+        500_000,
+    }
+    assert {item.app_profile.size_dispersion_sigma for item in expanded} == {
+        0.1,
+        0.5,
+        1.0,
+    }
+    assert {item.app_profile.override_hot_ratio for item in expanded} == {
+        0.1,
+        0.3,
+        0.5,
+    }
+
+
 def test_batch_writes_manifest_and_combined_summary(tmp_path: Path) -> None:
     config_path = tmp_path / "batch.toml"
     config_path.write_text(
@@ -58,3 +86,8 @@ repetitions = 1
     assert len(manifest["runs"]) == 2
     assert summary_json.is_file()
     assert summary_csv.is_file()
+    summary = json.loads(summary_json.read_text(encoding="utf-8"))
+    assert {row["sweep__access__cold_access_rate"] for row in summary} == {
+        0.05,
+        0.1,
+    }

@@ -101,6 +101,10 @@ class AppProfileSection(ConfigModel):
     frequency_size_correlation: Annotated[float, Field(ge=-1, le=1)]
     frequency_hotness_correlation: Annotated[float, Field(ge=-1, le=1)]
     unmatched_app_strategy: Literal["synthetic", "error"]
+    controlled_profile_enabled: bool
+    target_mean_total_pages: PositiveInt
+    size_dispersion_sigma: NonNegativeFloat
+    override_hot_ratio: Ratio
     patterns: dict[str, AppMemoryPattern]
     app_patterns: dict[str, str]
 
@@ -268,6 +272,14 @@ class ExperimentConfig(ConfigModel):
             raise ValueError(
                 "app profile assignments reference unknown patterns: "
                 + ", ".join(sorted(missing_patterns))
+            )
+
+        if profile.controlled_profile_enabled and (
+            profile.frequency_size_correlation != 0
+            or profile.frequency_hotness_correlation != 0
+        ):
+            raise ValueError(
+                "controlled profiles require zero frequency size/hotness correlation"
             )
 
         workload = self.workload

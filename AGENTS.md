@@ -228,6 +228,12 @@ LSApp에 file/anon footprint가 없으므로 config에서 생성한다.
 - `unmatched_app_strategy = "synthetic"`이면 나머지를 seed 기반으로 생성하고,
   `"error"`이면 미지정 앱 발견 시 중단한다.
 - `configs/lsapp.toml`의 개별 앱 수치는 illustrative 가정이며 측정값이 아니다.
+- `controlled_profile_enabled`는 sensitivity experiment 전용이다. 활성화하면
+  `file_pages + max_anon_pages` 평균을 `target_mean_total_pages`에 정확히 맞추고,
+  `size_dispersion_sigma`로 lognormal 분산만 변경하며, file/anon total을 바꾸지
+  않고 두 hot ratio를 `override_hot_ratio`로 설정한다.
+- controlled profile에서는 frequency-size/hotness correlation을 0으로 유지한다.
+  동시에 설정해 변인을 섞으면 validation error다.
 
 페이지 하나마다 Python 객체를 만들지 않는다. 기본 상태는 다음 aggregate count를
 추적한다.
@@ -562,6 +568,26 @@ simulator summarize outputs/memory-pressure-sweep
 
 각 sweep 조합과 seed는 독립 resolved config와 stable run ID를 가져야 하며 manifest에
 기록한다. policy별로 workload를 다시 생성하지 않는다.
+
+전용 3-factor sensitivity experiment:
+
+```sh
+simulator batch \
+  --config configs/experiments/perapp-old-first-sensitivity.toml
+simulator summarize outputs/perapp-old-first-sensitivity
+```
+
+- 연구 정책: `perapp-old-first`
+- practical baseline: `lru` segment-CLOCK 근사
+- offline lower bound: `oracle-page`
+- 변인: capacity, app size dispersion, hot ratio
+- 기본 격자: 3 × 3 × 3 조건, seed 3개로 총 81 run
+- 현재 workload: `configs/lsapp.toml`이 선택한 단일 LSApp 사용자
+
+`lru`는 이 프로젝트에서 basic Linux reclaim에 가장 가까운 비교군이지만 실제
+kernel의 multi-list LRU 구현과 동일하다고 표현하지 않는다. combined summary에는
+seed와 `sweep__<dotted path>` 열을 기록해 manifest 수동 join 없이 조건별 분석이
+가능해야 한다.
 
 ## 테스트 불변조건
 

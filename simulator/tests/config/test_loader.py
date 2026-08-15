@@ -182,6 +182,16 @@ def test_rejects_invalid_refault_windows(
         validate(raw_config)
 
 
+def test_rejects_controlled_profile_with_frequency_correlation(
+    raw_config: dict[str, Any],
+) -> None:
+    raw_config["app_profile"]["controlled_profile_enabled"] = True
+    raw_config["app_profile"]["frequency_size_correlation"] = 0.5
+
+    with pytest.raises(ValidationError, match="controlled profiles"):
+        validate(raw_config)
+
+
 def test_load_error_includes_file_context(tmp_path: Path) -> None:
     invalid_path = tmp_path / "invalid.toml"
     invalid_path.write_text("not valid toml = [", encoding="utf-8")

@@ -6,6 +6,7 @@
   },
   "app_profile": {
     "app_patterns": {},
+    "controlled_profile_enabled": false,
     "frequency_hotness_correlation": 0.0,
     "frequency_size_correlation": 0.0,
     "generation_mode": "synthetic",
@@ -21,8 +22,11 @@
     "min_file_pages": 70,
     "min_initial_anon_pages": 30,
     "min_max_anon_pages": 30,
+    "override_hot_ratio": 0.3,
     "patterns": {},
     "profile_scenario": "size_skewed",
+    "size_dispersion_sigma": 0.5,
+    "target_mean_total_pages": 100000,
     "unmatched_app_strategy": "synthetic"
   },
   "cost": {

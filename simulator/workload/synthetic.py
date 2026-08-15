@@ -99,7 +99,61 @@ def generate_app_profiles_for_ids(
             rng,
         )
     profiles.update(synthetic_profiles)
+    if settings.controlled_profile_enabled:
+        profiles = _apply_controlled_profile(
+            profiles, config.experiment.seed + 3, config
+        )
     return profiles
+
+
+def _apply_controlled_profile(
+    profiles: dict[str, AppProfile], seed: int, config: ExperimentConfig
+) -> dict[str, AppProfile]:
+    """Control mean footprint, size dispersion, and hotness independently."""
+    if not profiles:
+        return {}
+    settings = config.app_profile
+    app_ids = tuple(sorted(profiles))
+    rng = np.random.default_rng(seed)
+    samples = rng.lognormal(
+        mean=-(settings.size_dispersion_sigma**2) / 2,
+        sigma=settings.size_dispersion_sigma,
+        size=len(app_ids),
+    )
+    normalized = samples / samples.mean()
+    raw_totals = normalized * settings.target_mean_total_pages
+    totals = np.floor(raw_totals).astype(np.int64)
+    remainder = settings.target_mean_total_pages * len(app_ids) - int(totals.sum())
+    fractions = raw_totals - totals
+    order = np.argsort(-fractions, kind="stable")
+    for index in order[:remainder]:
+        totals[int(index)] += 1
+
+    result: dict[str, AppProfile] = {}
+    for index, app_id in enumerate(app_ids):
+        profile = profiles[app_id]
+        original_total = profile.file_pages + profile.max_anon_pages
+        file_share = profile.file_pages / original_total if original_total else 0.5
+        total = int(totals[index])
+        file_pages = int(round(total * file_share))
+        max_anon = total - file_pages
+        initial_share = (
+            profile.initial_anon_pages / profile.max_anon_pages
+            if profile.max_anon_pages
+            else 0.0
+        )
+        initial_anon = min(max_anon, int(round(max_anon * initial_share)))
+        scale = total / original_total if original_total else 1.0
+        result[app_id] = replace(
+            profile,
+            file_pages=file_pages,
+            initial_anon_pages=initial_anon,
+            max_anon_pages=max_anon,
+            anon_growth_pages_per_second=profile.anon_growth_pages_per_second * scale,
+            file_hot_ratio=settings.override_hot_ratio,
+            anon_hot_ratio=settings.override_hot_ratio,
+        )
+    return result
 
 
 def _rank_for_correlation(

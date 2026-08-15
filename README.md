@@ -398,6 +398,36 @@ simulator summarize outputs/memory-pressure-sweep
 Sweep manifests record every resolved configuration, seed, stable run ID, and output
 directory. Each run stores summary JSON/CSV and a cumulative-latency plot.
 
+### PerApp-Old-First sensitivity experiment
+
+The controlled three-factor experiment keeps `perapp-old-first` as the policy under
+study, uses segment-CLOCK `lru` as the practical baseline, and retains
+`oracle-page` only as an offline lower bound:
+
+```sh
+simulator batch \
+  --config configs/experiments/perapp-old-first-sensitivity.toml
+simulator summarize outputs/perapp-old-first-sensitivity
+```
+
+It expands `3 capacity × 3 size dispersion × 3 hot ratio × 3 seeds = 81` runs.
+Controlled profiles preserve the exact mean of `file_pages + max_anon_pages` while
+changing only the lognormal size dispersion. The hot-ratio override changes both
+file and anon hot ratios without changing total pages:
+
+```toml
+[app_profile]
+controlled_profile_enabled = true
+target_mean_total_pages = 100_000
+size_dispersion_sigma = 0.5
+override_hot_ratio = 0.3
+```
+
+The combined summary includes `seed` and `sweep__...` columns for capacity,
+dispersion, and hot ratio, so each metric can be grouped directly without manually
+joining the manifest. This experiment currently replays the LSApp user selected by
+`configs/lsapp.toml`; it is not an all-user sweep.
+
 ## Event visualizer
 
 Start the web app and open the URL printed by Vite:

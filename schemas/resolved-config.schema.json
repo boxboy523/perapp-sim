@@ -85,6 +85,10 @@
           "title": "App Patterns",
           "type": "object"
         },
+        "controlled_profile_enabled": {
+          "title": "Controlled Profile Enabled",
+          "type": "boolean"
+        },
         "frequency_hotness_correlation": {
           "maximum": 1,
           "minimum": -1,
@@ -166,6 +170,12 @@
           "title": "Min Max Anon Pages",
           "type": "integer"
         },
+        "override_hot_ratio": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Override Hot Ratio",
+          "type": "number"
+        },
         "patterns": {
           "additionalProperties": {
             "$ref": "#/$defs/AppMemoryPattern"
@@ -177,6 +187,16 @@
           "minLength": 1,
           "title": "Profile Scenario",
           "type": "string"
+        },
+        "size_dispersion_sigma": {
+          "minimum": 0,
+          "title": "Size Dispersion Sigma",
+          "type": "number"
+        },
+        "target_mean_total_pages": {
+          "exclusiveMinimum": 0,
+          "title": "Target Mean Total Pages",
+          "type": "integer"
         },
         "unmatched_app_strategy": {
           "enum": [
@@ -205,6 +225,10 @@
         "frequency_size_correlation",
         "frequency_hotness_correlation",
         "unmatched_app_strategy",
+        "controlled_profile_enabled",
+        "target_mean_total_pages",
+        "size_dispersion_sigma",
+        "override_hot_ratio",
         "patterns",
         "app_patterns"
       ],

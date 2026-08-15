@@ -1,0 +1,24 @@
+extends = "../lsapp.toml"
+
+[experiment]
+name = "perapp-old-first-sensitivity"
+policies = ["perapp-old-first", "lru", "oracle-page"]
+
+[app_profile]
+controlled_profile_enabled = true
+target_mean_total_pages = 100_000
+size_dispersion_sigma = 0.5
+override_hot_ratio = 0.3
+frequency_size_correlation = 0.0
+frequency_hotness_correlation = 0.0
+
+[visualization]
+default_policy = "perapp-old-first"
+
+[sweep]
+repetitions = 3
+
+[sweep.parameters]
+"system.capacity_pages" = [250_000, 375_000, 500_000]
+"app_profile.size_dispersion_sigma" = [0.1, 0.5, 1.0]
+"app_profile.override_hot_ratio" = [0.1, 0.3, 0.5]

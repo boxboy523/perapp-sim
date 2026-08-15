@@ -75,12 +75,41 @@ def run_batch(config_path: str | Path) -> Path:
 def summarize_runs(output_directory: str | Path) -> tuple[Path, Path]:
     """Combine per-run policy summaries below an experiment directory."""
     root = Path(output_directory)
+    manifest_path = root / "manifest.json"
+    manifest = (
+        json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest_path.is_file()
+        else {"runs": []}
+    )
+    run_metadata = {
+        run["run_id"]: run
+        for run in manifest.get("runs", [])
+        if isinstance(run, dict) and isinstance(run.get("run_id"), str)
+    }
     rows: list[dict[str, object]] = []
     for summary_path in sorted(root.glob("*/metrics/summary.json")):
         run_id = summary_path.parents[1].name
+        run = run_metadata.get(run_id, {})
+        config = run.get("config", {}) if isinstance(run, dict) else {}
+        sweep_values: dict[str, object] = {}
+        if isinstance(config, dict):
+            sweep = config.get("sweep")
+            parameters = sweep.get("parameters", {}) if isinstance(sweep, dict) else {}
+            if isinstance(parameters, dict):
+                for name in sorted(parameters):
+                    sweep_values[f"sweep__{name.replace('.', '__')}"] = _get_path(
+                        config, name
+                    )
         entries = json.loads(summary_path.read_text(encoding="utf-8"))
         for entry in entries:
-            rows.append({"run_id": run_id, **entry})
+            rows.append(
+                {
+                    "run_id": run_id,
+                    "seed": run.get("seed") if isinstance(run, dict) else None,
+                    **sweep_values,
+                    **entry,
+                }
+            )
     if not rows:
         raise ValueError(f"no run summaries found below {root}")
     json_path = root / "summary.json"
@@ -93,3 +122,14 @@ def summarize_runs(output_directory: str | Path) -> tuple[Path, Path]:
         writer.writeheader()
         writer.writerows(rows)
     return json_path, csv_path
+
+
+def _get_path(data: dict[str, object], dotted_path: str) -> object:
+    current: object = data
+    for part in dotted_path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            raise ValueError(
+                f"manifest config is missing sweep parameter {dotted_path!r}"
+            )
+        current = current[part]
+    return current
