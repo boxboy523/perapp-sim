@@ -125,3 +125,13 @@ repetitions = 1
         0.05,
         0.1,
     }
+
+    stale_summary = manifest_path.parent / "stale-run" / "metrics" / "summary.json"
+    stale_summary.parent.mkdir(parents=True)
+    stale_summary.write_text('[{"policy": "stale"}]\n', encoding="utf-8")
+
+    refreshed_json, _ = summarize_runs(manifest_path.parent)
+    refreshed = json.loads(refreshed_json.read_text(encoding="utf-8"))
+
+    assert all(row["policy"] != "stale" for row in refreshed)
+    assert all(isinstance(row["seed"], int) for row in refreshed)

@@ -112,21 +112,27 @@ def summarize_runs(output_directory: str | Path) -> tuple[Path, Path]:
     """Combine per-run policy summaries below an experiment directory."""
     root = Path(output_directory)
     manifest_path = root / "manifest.json"
-    manifest = (
-        json.loads(manifest_path.read_text(encoding="utf-8"))
-        if manifest_path.is_file()
-        else {"runs": []}
-    )
+    if not manifest_path.is_file():
+        raise ValueError(f"batch manifest not found: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_runs = manifest.get("runs")
+    if not isinstance(manifest_runs, list) or not manifest_runs:
+        raise ValueError(f"batch manifest contains no runs: {manifest_path}")
     run_metadata = {
         run["run_id"]: run
-        for run in manifest.get("runs", [])
+        for run in manifest_runs
         if isinstance(run, dict) and isinstance(run.get("run_id"), str)
     }
+    if len(run_metadata) != len(manifest_runs):
+        raise ValueError(
+            f"batch manifest contains invalid or duplicate runs: {manifest_path}"
+        )
     rows: list[dict[str, object]] = []
-    for summary_path in sorted(root.glob("*/metrics/summary.json")):
-        run_id = summary_path.parents[1].name
-        run = run_metadata.get(run_id, {})
-        config = run.get("config", {}) if isinstance(run, dict) else {}
+    for run_id, run in run_metadata.items():
+        summary_path = root / run_id / "metrics" / "summary.json"
+        if not summary_path.is_file():
+            raise ValueError(f"run summary not found: {summary_path}")
+        config = run.get("config", {})
         sweep_values: dict[str, object] = {}
         if isinstance(config, dict):
             sweep = config.get("sweep")
@@ -141,7 +147,7 @@ def summarize_runs(output_directory: str | Path) -> tuple[Path, Path]:
             rows.append(
                 {
                     "run_id": run_id,
-                    "seed": run.get("seed") if isinstance(run, dict) else None,
+                    "seed": run.get("seed"),
                     **sweep_values,
                     **entry,
                 }
