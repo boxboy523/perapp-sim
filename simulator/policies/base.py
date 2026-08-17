@@ -42,6 +42,17 @@ class ReclaimDecision:
         return max(0, self.reclaimed_pages - self.target_pages)
 
 
+@dataclass(frozen=True)
+class TargetAdjustment:
+    default_target_pages: int
+    adjusted_target_pages: int
+    history_events: int = 0
+    predicted_demand_pages: float | None = None
+    demand_trend: float | None = None
+    amplification: float | None = None
+    warmup: bool = False
+
+
 class ReclaimPolicy(Protocol):
     name: str
 
@@ -56,6 +67,15 @@ class ReclaimPolicy(Protocol):
 
     def on_launch(self, state: SimulationState, event: LaunchAccessEvent) -> None: ...
 
+    def adjust_target(
+        self,
+        default_target_pages: int,
+        minimum_target_pages: int,
+        maximum_target_pages: int,
+    ) -> TargetAdjustment: ...
+
+    def observe_allocation(self, demand_pages: int) -> None: ...
+
 
 class PolicyBase:
     """No-op lifecycle hooks for online policies."""
@@ -65,6 +85,18 @@ class PolicyBase:
 
     def on_launch(self, state: SimulationState, event: LaunchAccessEvent) -> None:
         del state, event
+
+    def adjust_target(
+        self,
+        default_target_pages: int,
+        minimum_target_pages: int,
+        maximum_target_pages: int,
+    ) -> TargetAdjustment:
+        del minimum_target_pages, maximum_target_pages
+        return TargetAdjustment(default_target_pages, default_target_pages)
+
+    def observe_allocation(self, demand_pages: int) -> None:
+        del demand_pages
 
 
 def partial_reclaim(

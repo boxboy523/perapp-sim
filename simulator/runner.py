@@ -21,6 +21,7 @@ from simulator.logging import write_event_log
 from simulator.metrics import PolicyMetrics, aggregate_metrics, write_metrics
 from simulator.model import AppProfile, SimulationState
 from simulator.policies import (
+    AcclaimPolicy,
     GlobalLruPolicy,
     HierarchicalPolicy,
     OracleAppPolicy,
@@ -87,6 +88,8 @@ def _prepare_workload(
 def _make_policy(config: ExperimentConfig, policy_name: str) -> ReclaimPolicy:
     if policy_name == "lru":
         return GlobalLruPolicy(config.policy.lru)
+    if policy_name == "acclaim":
+        return AcclaimPolicy(config.policy.lru, config.policy.acclaim)
     if policy_name == "perapp":
         return PerAppPolicy(config.policy.perapp)
     if policy_name == "perapp-old-first":

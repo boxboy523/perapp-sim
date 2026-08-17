@@ -2,7 +2,7 @@ from simulator.config import load_config
 from simulator.engine import SimulationEngine
 from simulator.metrics import aggregate_metrics
 from simulator.model import AppProfile
-from simulator.policies import GlobalLruPolicy, OraclePagePolicy
+from simulator.policies import AcclaimPolicy, GlobalLruPolicy, OraclePagePolicy
 from simulator.workload import LaunchAccessEvent
 
 
@@ -72,6 +72,39 @@ def test_refault_is_distinct_from_new_allocation() -> None:
     assert result.required_anon_refault == 0
     assert result.new_anon_pages == 5
     assert engine.state.apps["app-a"].existing_anon_pages == 5
+
+
+def test_acclaim_predictor_observes_demand_only_after_each_step() -> None:
+    config = load_config("configs/default.toml")
+    acclaim_config = config.policy.acclaim.model_copy(
+        update={"history_window_events": 1, "max_reclaim_pages": 100}
+    )
+    system = config.system.model_copy(
+        update={
+            "capacity_pages": 100,
+            "low_watermark_ratio": 0.2,
+            "high_watermark_ratio": 0.4,
+        }
+    )
+    config = config.model_copy(
+        update={
+            "system": system,
+            "policy": config.policy.model_copy(update={"acclaim": acclaim_config}),
+        }
+    )
+    profiles = {
+        app_id: AppProfile(app_id, 30, 10, 30, 0.0, 0.5, 0.5)
+        for app_id in ("app-a", "app-b")
+    }
+    policy = AcclaimPolicy(config.policy.lru, config.policy.acclaim)
+    engine = SimulationEngine(config, profiles, policy)
+
+    first = engine.step(event(0, "app-a", file_hot=10))
+    second = engine.step(event(1, "app-b", file_hot=20))
+
+    assert first.target_adjustment.history_events == 0
+    assert second.target_adjustment.history_events == 1
+    assert policy.demand_history == (10, 15)
 
 
 def test_oracle_page_has_lower_refault_on_small_deterministic_trace() -> None:

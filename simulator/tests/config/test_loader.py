@@ -38,6 +38,7 @@ def test_loads_canonical_config_and_derives_watermarks() -> None:
     assert config.policy.two_q.promotion_window_events == 20
     assert config.system.low_watermark_pages == 100_000
     assert config.system.high_watermark_pages == 200_000
+    assert config.policy.acclaim.history_window_events == 10
 
 
 def test_configuration_is_immutable() -> None:

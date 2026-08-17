@@ -219,6 +219,8 @@ export function renderApps(
 
 const policyDescriptions: Record<string, string> = {
   lru: "Global CLOCK scans fixed-size segments. Referenced segments get a second chance; unreferenced segments become victims.",
+  acclaim:
+    "Acclaim uses foreground-aware background-first CLOCK; LWP sizes reclaim from two completed historical demand windows without seeing the current demand.",
   perapp:
     "Cold classes are exhausted globally first; within each class, lower frequency/recency priority apps are selected first.",
   "perapp-old-first":
@@ -291,7 +293,11 @@ export function renderSequence(
     {
       title: "4 · Set target",
       description: event.reclaim.triggered
-        ? `restore expected free to high ${highLabel}: target ${event.reclaim.target_pages}`
+        ? event.policy === "acclaim"
+          ? event.reclaim.target_prediction.warmup
+            ? `LWP warm-up (${event.reclaim.target_prediction.history_events} history events): default target ${event.reclaim.target_pages}`
+            : `LWP predicts ${event.reclaim.target_prediction.predicted_demand_pages?.toFixed(1) ?? "n/a"} pages, trend ${event.reclaim.target_prediction.demand_trend?.toFixed(2) ?? "new burst"}, ×${event.reclaim.target_prediction.amplification ?? "n/a"}: default ${event.reclaim.target_prediction.default_target_pages} → target ${event.reclaim.target_pages}`
+          : `restore expected free to high ${highLabel}: target ${event.reclaim.target_pages}`
         : `expected free ${expectedFree} stays above low ${lowLabel}; target 0`,
       kind: event.reclaim.triggered ? "pressure" : "skipped",
     },

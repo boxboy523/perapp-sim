@@ -43,6 +43,10 @@ anon_growth_enabled = false
 group_granularity_pages = 10
 reference_aging_interval_events = 1
 
+[policy.acclaim]
+history_window_events = 3
+max_reclaim_pages = 50
+
 [visualization]
 default_policy = "perapp"
 playback_events_per_second = 1.0

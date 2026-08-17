@@ -2,7 +2,7 @@
 name = "default-policy-comparison"
 seed = 42
 output_dir = "outputs"
-policies = ["lru", "perapp", "perapp-old-first", "2q", "2q-old-first", "hierarchical", "oracle-page"]
+policies = ["lru", "acclaim", "perapp", "perapp-old-first", "2q", "2q-old-first", "hierarchical", "oracle-page"]
 
 [workload]
 source = "synthetic"
@@ -77,6 +77,13 @@ whole_app_batch_cost_per_page = 0.40
 [policy.lru]
 group_granularity_pages = 256
 reference_aging_interval_events = 1
+
+[policy.acclaim]
+history_window_events = 10
+intensive_amplification = 4.0
+sparse_amplification = 2.0
+trend_threshold = 2.0
+max_reclaim_pages = 100_000
 
 [policy.perapp]
 priority_strategy = "frequency_recency"

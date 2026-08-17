@@ -38,7 +38,7 @@ page sharing, GC, background service, 실제 storage throughput과 압축 throug
 - app별 file/anon 및 hot/cold resident/nonresident page-group 상태
 - synthetic session duration과 bounded anon growth
 - 공통 simulation loop와 공통 cost model
-- 7개 기본 비교 정책
+- 8개 기본 비교 정책
 - JSONL event log, JSON Schema validation, metrics JSON/CSV, plot
 - parameter sweep와 manifest
 - LSApp 전체 사용자 summary-only 실행 및 CPU multi-process 병렬화
@@ -52,6 +52,7 @@ page sharing, GC, background service, 실제 storage throughput과 압축 throug
 
 ```text
 lru
+acclaim
 perapp
 perapp-old-first
 2q
@@ -101,8 +102,9 @@ oracle-page
 └── outputs/                       # generated results; source로 간주하지 않음
 ```
 
-책임을 다른 계층에 섞지 않는다. 특히 정책은 victim만 선택하고, state mutation,
-page 보존 검증, 비용 계산, event logging은 공통 engine이 담당한다.
+책임을 다른 계층에 섞지 않는다. 정책은 victim만 선택하며 Acclaim의 별도 target
+controller만 과거 demand로 공통 default target을 조절한다. state mutation, page
+보존 검증, 비용 계산, event logging은 공통 engine이 담당한다.
 
 ## 개발 환경과 필수 검사
 
@@ -292,11 +294,15 @@ selective tail에서만 fallback을 사용한다. 관련 회귀 테스트를 유
 
 ```python
 def on_launch(state, event) -> None: ...
+def adjust_target(default, minimum, maximum) -> TargetAdjustment: ...
+def observe_allocation(demand_pages) -> None: ...
 def reclaim(state, target_pages, context) -> ReclaimDecision: ...
 ```
 
-정책은 `SimulationState`를 직접 변경하지 않고 `Victim` 목록을 반환한다. Oracle 외
-online 정책은 미래 event에 접근하지 않는다.
+정책은 `SimulationState`를 직접 변경하지 않고 `Victim` 목록을 반환한다. 기본
+target controller는 공통 watermark target을 그대로 반환한다. Acclaim만 완료된
+과거 allocation demand를 관찰해 target을 조절한다. Oracle 외 online 정책은 미래
+event에 접근하지 않는다.
 
 ### `lru`: global segment CLOCK
 
@@ -311,6 +317,29 @@ referenced = 0 → reclaim
 정책은 hot/cold label을 직접 우선순위로 사용하지 않는다. 다른 앱만으로 충분하면
 기존 CLOCK 순서를 유지하고, 부족할 때만 현재 앱의 미접근 segment를 fallback으로
 허용한다. `scanned_pages`와 `reclaimed_pages`를 구분한다.
+
+### `acclaim`: FAE + event-window LWP 근사
+
+FAE는 `lru`와 같은 segment-CLOCK을 사용하고 background 앱을 foreground인 현재
+앱보다 먼저 회수한다. 이는 이 simulator의 모든 정책에 적용되는 현재 앱 fallback
+불변조건과 같으므로, LRU와 Acclaim의 통제된 victim 순서는 동일하고 LWP target
+조절만 차이가 난다.
+
+LWP demand는 완료된 step의 `file refault + anon refault + new anon`이다. 마지막 N개
+합과 그 이전 N개 합을 비교하며 현재 step demand는 target 계산 뒤에만 history에
+추가한다.
+
+```text
+predicted = mean(last N completed demand)
+trend = sum(last N) / sum(previous N)
+trend >= T1 → target = P1 × predicted
+otherwise   → target = P2 × predicted
+```
+
+기본 `N=10`, `P1=4`, `P2=2`, `T1=2`이며 첫 `2N` step은 공통 default target을
+사용한다. target은 capacity 유지에 필요한 최소량, reclaimable pages,
+`max_reclaim_pages`로 제한한다. LSApp에는 10ms allocation sample이 없으므로 논문의
+시간 기반 lock-free window가 아니라 event 단위 aggregate approximation이다.
 
 ### `perapp`: cold-first PerApp
 
@@ -596,6 +625,13 @@ simulator summarize outputs/perapp-old-first-sensitivity
 - `simulator batch --workers N`은 resolved run 단위 process 병렬화이며 manifest
   순서를 유지한다. 기본값 1은 순차 실행이다.
 
+장기 expanded experiment는
+`configs/experiments/perapp-old-first-sensitivity-expanded.toml`이다. capacity는
+극심한 압력을 포함하도록 125,000..500,000 pages를 5단계로 나누고, 전체 5 × 5 × 5
+조건과 seed 10개(42..51), 총 1,250 run을 실행한다. output은
+`outputs/perapp-old-first-sensitivity-expanded`에 둔다. 기존 81-run config는
+재현성을 위해 유지한다.
+
 `lru`는 이 프로젝트에서 basic Linux reclaim에 가장 가까운 비교군이지만 실제
 kernel의 multi-list LRU 구현과 동일하다고 표현하지 않는다. combined summary에는
 seed와 `sweep__<dotted path>` 열을 기록해 manifest 수동 join 없이 조건별 분석이
@@ -613,6 +649,8 @@ seed와 `sweep__<dotted path>` 열을 기록해 manifest 수동 join 없이 조�
 - 정책들이 동일 access event 사용
 - 현재 앱의 accessed page 보호와 fallback-only 순서
 - CLOCK second chance와 scanned/reclaimed 분리
+- Acclaim FAE의 background-first/fallback 순서
+- LWP warm-up, completed-history-only 예측, trend/amplification과 target bound
 - PerApp 두 variant가 loop nesting 외 변수를 공유
 - 2Q 두 variant가 queue state/config를 공유
 - 2Q promotion/demotion

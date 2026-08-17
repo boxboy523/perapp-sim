@@ -22,6 +22,7 @@ def test_run_writes_reproducible_event_log(tmp_path: Path) -> None:
     assert len(first_log.splitlines()) == 3
     assert json.loads(first_log.splitlines()[0])["policy"] == "lru"
     assert (run_directory / "events" / "perapp.jsonl").is_file()
+    assert (run_directory / "events" / "acclaim.jsonl").is_file()
     assert (run_directory / "events" / "2q.jsonl").is_file()
     assert (run_directory / "events" / "hierarchical.jsonl").is_file()
     assert (run_directory / "events" / "oracle-page.jsonl").is_file()
@@ -53,6 +54,7 @@ def test_run_writes_reproducible_event_log(tmp_path: Path) -> None:
         (run_directory / "metrics" / "summary.json").read_text(encoding="utf-8")
     )
     assert {item["policy"] for item in metrics} == {
+        "acclaim",
         "lru",
         "perapp",
         "perapp-old-first",

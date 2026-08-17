@@ -42,7 +42,7 @@
     },
     "reclaim": {
       "type": "object",
-      "required": ["triggered", "target_pages", "actual_pages", "over_reclaim_pages", "scanned_pages", "victims", "latency"],
+      "required": ["triggered", "target_pages", "actual_pages", "over_reclaim_pages", "scanned_pages", "victims", "latency", "target_prediction"],
       "properties": {
         "triggered": {"type": "boolean"},
         "target_pages": {"type": "integer", "minimum": 0},
@@ -50,6 +50,7 @@
         "over_reclaim_pages": {"type": "integer", "minimum": 0},
         "scanned_pages": {"type": "integer", "minimum": 0},
         "latency": {"type": "number", "minimum": 0},
+        "target_prediction": {"$ref": "#/$defs/targetPrediction"},
         "victims": {"type": "array", "items": {"$ref": "#/$defs/victim"}}
       }
     },
@@ -87,6 +88,20 @@
     "apps": {"type": "array", "items": {"$ref": "#/$defs/app"}}
   },
   "$defs": {
+    "targetPrediction": {
+      "type": "object",
+      "required": ["default_target_pages", "adjusted_target_pages", "history_events", "predicted_demand_pages", "demand_trend", "amplification", "warmup"],
+      "properties": {
+        "default_target_pages": {"type": "integer", "minimum": 0},
+        "adjusted_target_pages": {"type": "integer", "minimum": 0},
+        "history_events": {"type": "integer", "minimum": 0},
+        "predicted_demand_pages": {"type": ["number", "null"], "minimum": 0},
+        "demand_trend": {"type": ["number", "null"], "minimum": 0},
+        "amplification": {"type": ["number", "null"], "minimum": 0},
+        "warmup": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
     "memory": {
       "type": "object",
       "required": ["free_pages", "used_pages"],

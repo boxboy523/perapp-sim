@@ -1,5 +1,6 @@
 """Reclaim decision interfaces and the temporary baseline selector."""
 
+from simulator.policies.acclaim import AcclaimPolicy
 from simulator.policies.base import (
     ReclaimContext,
     ReclaimDecision,
@@ -15,6 +16,7 @@ from simulator.policies.two_q import TwoQOldFirstPolicy, TwoQPolicy
 
 __all__ = [
     "BaselineReclaimer",
+    "AcclaimPolicy",
     "GlobalLruPolicy",
     "HierarchicalPolicy",
     "OracleAppPolicy",

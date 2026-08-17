@@ -12,6 +12,7 @@ from simulator.policies import (
     ReclaimDecision,
     ReclaimPolicy,
 )
+from simulator.policies.base import TargetAdjustment
 from simulator.workload import LaunchAccessEvent
 
 
@@ -55,6 +56,7 @@ class LaunchResult:
     refault_matches: tuple[RefaultMatch, ...]
     refault_windows_events: tuple[int, ...]
     new_anon_pages: int
+    target_adjustment: TargetAdjustment
     reclaim: ReclaimDecision
     reclaim_latency: float
     refault_latency: float
@@ -95,6 +97,7 @@ class LaunchResult:
                 "scanned_pages": self.reclaim.scanned_pages,
                 "victims": [asdict(victim) for victim in self.reclaim.victims],
                 "latency": self.reclaim_latency,
+                "target_prediction": asdict(self.target_adjustment),
             },
             "refault": {
                 "file_pages": self.required_file_refault,
@@ -213,11 +216,25 @@ class SimulationEngine:
         anon_refault = anon_hot_refault + anon_cold_refault
         required = file_refault + anon_refault + event.new_anon_pages
         expected_free = free_before - required
-        target = (
+        default_target = (
             self.config.system.high_watermark_pages - expected_free
             if expected_free < self.config.system.low_watermark_pages
             else 0
         )
+        protected_pages = {
+            "file_hot": min(event.file_hot_accessed, app.resident_file_hot),
+            "file_cold": min(event.file_cold_accessed, app.resident_file_cold),
+            "anon_hot": min(event.anon_hot_accessed, app.resident_anon_hot),
+            "anon_cold": min(event.anon_cold_accessed, app.resident_anon_cold),
+        }
+        maximum_target = self.state.resident_pages - sum(protected_pages.values())
+        minimum_target = max(0, -expected_free)
+        target_adjustment = self.policy.adjust_target(
+            default_target,
+            minimum_target,
+            maximum_target,
+        )
+        target = target_adjustment.adjusted_target_pages
         decision = (
             self.policy.reclaim(
                 self.state,
@@ -225,16 +242,7 @@ class SimulationEngine:
                 ReclaimContext(
                     event.step,
                     event.app_id,
-                    {
-                        "file_hot": min(event.file_hot_accessed, app.resident_file_hot),
-                        "file_cold": min(
-                            event.file_cold_accessed, app.resident_file_cold
-                        ),
-                        "anon_hot": min(event.anon_hot_accessed, app.resident_anon_hot),
-                        "anon_cold": min(
-                            event.anon_cold_accessed, app.resident_anon_cold
-                        ),
-                    },
+                    protected_pages,
                 ),
             )
             if target
@@ -250,6 +258,7 @@ class SimulationEngine:
         self.cumulative_over_reclaim_pages += decision.over_reclaim_pages
         self.cumulative_refault_pages += file_refault + anon_refault
         self.cumulative_latency += reclaim_latency + refault_latency
+        self.policy.observe_allocation(required)
         app.launches += 1
         app.last_launch_step = event.step
         for memory_class, accessed in (
@@ -286,6 +295,7 @@ class SimulationEngine:
             refault_matches=refault_matches,
             refault_windows_events=self.config.metrics.refault_windows_events,
             new_anon_pages=event.new_anon_pages,
+            target_adjustment=target_adjustment,
             reclaim=decision,
             reclaim_latency=reclaim_latency,
             refault_latency=refault_latency,

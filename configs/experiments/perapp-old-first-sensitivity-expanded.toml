@@ -1,0 +1,12 @@
+extends = "perapp-old-first-sensitivity.toml"
+
+[experiment]
+name = "perapp-old-first-sensitivity-expanded"
+
+[sweep]
+repetitions = 10
+
+[sweep.parameters]
+"system.capacity_pages" = [125_000, 218_750, 312_500, 406_250, 500_000]
+"app_profile.size_dispersion_sigma" = [0.1, 0.3, 0.5, 0.75, 1.0]
+"app_profile.override_hot_ratio" = [0.1, 0.2, 0.3, 0.4, 0.5]

@@ -3,6 +3,7 @@
   "events": [
     "2q-old-first.jsonl",
     "2q.jsonl",
+    "acclaim.jsonl",
     "hierarchical.jsonl",
     "lru.jsonl",
     "oracle-page.jsonl",

@@ -50,6 +50,15 @@ export interface LaunchEvent {
     scanned_pages: number;
     victims: Victim[];
     latency: number;
+    target_prediction: {
+      default_target_pages: number;
+      adjusted_target_pages: number;
+      history_events: number;
+      predicted_demand_pages: number | null;
+      demand_trend: number | null;
+      amplification: number | null;
+      warmup: boolean;
+    };
   };
   refault: {
     file_pages: number;
@@ -102,6 +111,14 @@ function stringValue(object: Record<string, unknown>, key: string): string {
   return value;
 }
 
+function nullableNumberValue(
+  object: Record<string, unknown>,
+  key: string,
+): number | null {
+  if (object[key] === null) return null;
+  return numberValue(object, key);
+}
+
 export function validateLaunchEvent(value: unknown): LaunchEvent {
   const root = record(value, "event");
   const reclaim = record(root["reclaim"], "reclaim");
@@ -114,6 +131,19 @@ export function validateLaunchEvent(value: unknown): LaunchEvent {
   numberValue(root, "launch_penalty");
   numberValue(reclaim, "target_pages");
   numberValue(reclaim, "actual_pages");
+  const prediction = record(
+    reclaim["target_prediction"],
+    "reclaim.target_prediction",
+  );
+  numberValue(prediction, "default_target_pages");
+  numberValue(prediction, "adjusted_target_pages");
+  numberValue(prediction, "history_events");
+  nullableNumberValue(prediction, "predicted_demand_pages");
+  nullableNumberValue(prediction, "demand_trend");
+  nullableNumberValue(prediction, "amplification");
+  if (typeof prediction["warmup"] !== "boolean") {
+    throw new Error("reclaim.target_prediction.warmup must be a boolean");
+  }
   numberValue(cumulative, "latency");
   numberValue(memoryAfter, "free_pages");
   if (!Array.isArray(reclaim["victims"])) {

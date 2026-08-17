@@ -28,6 +28,45 @@
       "title": "AccessSection",
       "type": "object"
     },
+    "AcclaimPolicySection": {
+      "additionalProperties": false,
+      "properties": {
+        "history_window_events": {
+          "exclusiveMinimum": 0,
+          "title": "History Window Events",
+          "type": "integer"
+        },
+        "intensive_amplification": {
+          "exclusiveMinimum": 0,
+          "title": "Intensive Amplification",
+          "type": "number"
+        },
+        "max_reclaim_pages": {
+          "exclusiveMinimum": 0,
+          "title": "Max Reclaim Pages",
+          "type": "integer"
+        },
+        "sparse_amplification": {
+          "exclusiveMinimum": 0,
+          "title": "Sparse Amplification",
+          "type": "number"
+        },
+        "trend_threshold": {
+          "exclusiveMinimum": 0,
+          "title": "Trend Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "history_window_events",
+        "intensive_amplification",
+        "sparse_amplification",
+        "trend_threshold",
+        "max_reclaim_pages"
+      ],
+      "title": "AcclaimPolicySection",
+      "type": "object"
+    },
     "AppMemoryPattern": {
       "additionalProperties": false,
       "properties": {
@@ -319,6 +358,7 @@
           "items": {
             "enum": [
               "lru",
+              "acclaim",
               "perapp",
               "perapp-old-first",
               "2q",
@@ -573,6 +613,9 @@
         "2q": {
           "$ref": "#/$defs/TwoQPolicySection"
         },
+        "acclaim": {
+          "$ref": "#/$defs/AcclaimPolicySection"
+        },
         "hierarchical": {
           "$ref": "#/$defs/HierarchicalPolicySection"
         },
@@ -588,6 +631,7 @@
       },
       "required": [
         "lru",
+        "acclaim",
         "perapp",
         "2q",
         "hierarchical",
@@ -727,6 +771,7 @@
         "default_policy": {
           "enum": [
             "lru",
+            "acclaim",
             "perapp",
             "perapp-old-first",
             "2q",

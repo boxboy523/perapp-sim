@@ -45,6 +45,7 @@
     "output_dir": "outputs/playground-build",
     "policies": [
       "lru",
+      "acclaim",
       "perapp",
       "perapp-old-first",
       "2q",
@@ -77,6 +78,13 @@
       "promotion_required_reuses": 1,
       "promotion_window_events": 20,
       "reclaim_order": ["anon_cold", "file_cold", "anon_hot", "file_hot"]
+    },
+    "acclaim": {
+      "history_window_events": 3,
+      "intensive_amplification": 4.0,
+      "max_reclaim_pages": 50,
+      "sparse_amplification": 2.0,
+      "trend_threshold": 2.0
     },
     "hierarchical": {
       "active_reclaim_order": [

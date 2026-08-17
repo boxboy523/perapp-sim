@@ -20,6 +20,15 @@ const event = {
     scanned_pages: 0,
     victims: [],
     latency: 0,
+    target_prediction: {
+      default_target_pages: 0,
+      adjusted_target_pages: 0,
+      history_events: 0,
+      predicted_demand_pages: null,
+      demand_trend: null,
+      amplification: null,
+      warmup: false,
+    },
   },
   refault: {
     file_pages: 1,

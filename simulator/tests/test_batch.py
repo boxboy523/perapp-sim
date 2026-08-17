@@ -57,6 +57,38 @@ def test_policy_sensitivity_sweep_controls_three_independent_variables() -> None
     }
 
 
+def test_expanded_sensitivity_sweep_has_five_levels_and_ten_seeds() -> None:
+    config = load_config(
+        "configs/experiments/perapp-old-first-sensitivity-expanded.toml"
+    )
+
+    expanded = expand_sweep(config)
+
+    assert len(expanded) == 1_250
+    assert {item.experiment.seed for item in expanded} == set(range(42, 52))
+    assert {item.system.capacity_pages for item in expanded} == {
+        125_000,
+        218_750,
+        312_500,
+        406_250,
+        500_000,
+    }
+    assert {item.app_profile.size_dispersion_sigma for item in expanded} == {
+        0.1,
+        0.3,
+        0.5,
+        0.75,
+        1.0,
+    }
+    assert {item.app_profile.override_hot_ratio for item in expanded} == {
+        0.1,
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+    }
+
+
 def test_batch_writes_manifest_and_combined_summary(tmp_path: Path) -> None:
     config_path = tmp_path / "batch.toml"
     config_path.write_text(

@@ -1,6 +1,7 @@
 from simulator.config import load_config
 from simulator.model import AppMemoryState, AppProfile, SimulationState
 from simulator.policies import (
+    AcclaimPolicy,
     GlobalLruPolicy,
     HierarchicalPolicy,
     OracleAppPolicy,
@@ -85,6 +86,56 @@ def test_global_clock_uses_unaccessed_launched_pages_only_as_fallback() -> None:
         sum(victim.pages for victim in decision.victims if victim.app_id == "app-c")
         == 2
     )
+
+
+def test_acclaim_fae_matches_background_first_clock_order() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    clock_config = config.policy.lru.model_copy(update={"group_granularity_pages": 1})
+    lru = GlobalLruPolicy(clock_config)
+    acclaim = AcclaimPolicy(clock_config, config.policy.acclaim)
+    context = ReclaimContext(step=5, launched_app="app-c")
+
+    lru_decision = lru.reclaim(state, 8, context)
+    acclaim_decision = acclaim.reclaim(state, 8, context)
+
+    assert acclaim_decision == lru_decision
+    assert all(victim.app_id != "app-c" for victim in acclaim_decision.victims)
+
+
+def test_acclaim_lwp_uses_only_two_completed_history_windows() -> None:
+    config = load_config("configs/default.toml")
+    acclaim_config = config.policy.acclaim.model_copy(
+        update={"history_window_events": 2, "max_reclaim_pages": 100}
+    )
+    policy = AcclaimPolicy(config.policy.lru, acclaim_config)
+    for demand in (10, 10, 30, 50):
+        policy.observe_allocation(demand)
+
+    adjustment = policy.adjust_target(60, 5, 100)
+
+    assert adjustment.predicted_demand_pages == 40
+    assert adjustment.demand_trend == 4
+    assert adjustment.amplification == 4
+    assert adjustment.adjusted_target_pages == 100
+
+
+def test_acclaim_lwp_warms_up_and_handles_zero_previous_demand() -> None:
+    config = load_config("configs/default.toml")
+    acclaim_config = config.policy.acclaim.model_copy(
+        update={"history_window_events": 2, "max_reclaim_pages": 100}
+    )
+    policy = AcclaimPolicy(config.policy.lru, acclaim_config)
+    policy.observe_allocation(0)
+    assert policy.adjust_target(60, 0, 100).warmup
+    for demand in (0, 5, 5):
+        policy.observe_allocation(demand)
+
+    adjustment = policy.adjust_target(60, 0, 100)
+
+    assert adjustment.demand_trend is None
+    assert adjustment.amplification == 4
+    assert adjustment.adjusted_target_pages == 20
 
 
 def test_perapp_uses_only_current_frequency_and_recency() -> None:

@@ -12,6 +12,7 @@ PositiveFloat = Annotated[float, Field(gt=0)]
 Ratio = Annotated[float, Field(ge=0, le=1)]
 PolicyName = Literal[
     "lru",
+    "acclaim",
     "perapp",
     "perapp-old-first",
     "2q",
@@ -140,6 +141,14 @@ class LruPolicySection(ConfigModel):
     reference_aging_interval_events: PositiveInt
 
 
+class AcclaimPolicySection(ConfigModel):
+    history_window_events: PositiveInt
+    intensive_amplification: PositiveFloat
+    sparse_amplification: PositiveFloat
+    trend_threshold: PositiveFloat
+    max_reclaim_pages: PositiveInt
+
+
 class PerAppPolicySection(ConfigModel):
     priority_strategy: Literal["frequency", "recency", "frequency_recency", "tier"]
     frequency_weight: Ratio
@@ -168,6 +177,7 @@ class OraclePolicySection(ConfigModel):
 
 class PolicySections(ConfigModel):
     lru: LruPolicySection
+    acclaim: AcclaimPolicySection
     perapp: PerAppPolicySection
     two_q: TwoQPolicySection = Field(alias="2q", serialization_alias="2q")
     hierarchical: HierarchicalPolicySection
