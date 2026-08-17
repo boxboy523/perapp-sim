@@ -16,7 +16,7 @@ export class Dashboard {
 
   public constructor(private readonly root: HTMLElement) {
     this.root.innerHTML = `
-      <nav class="page-nav"><a class="current" href="/">Trace replay</a><a href="/multi-user.html">Multi-user statistics</a></nav>
+      <nav class="page-nav"><a class="current" href="/">Trace replay</a><a href="/multi-user.html">Multi-user statistics</a><a href="/sensitivity.html">Sensitivity</a></nav>
       <header><div><p class="eyebrow">TRACE REPLAY</p><h1>Per-app reclaim simulator</h1></div><p id="status">Load policy JSONL files to begin.</p></header>
       <section class="loaders"><button id="load-playground">Reload 3-app playground</button><label>Event logs <input id="event-files" type="file" accept=".jsonl,application/json" multiple></label><label>Resolved config <input id="config-file" type="file" accept=".json,application/json"></label></section>
       <section class="command-bar"><span class="prompt">$</span><input id="command" type="text" value="next" aria-label="Playground command"><button id="run-command">Run command</button><code id="command-result">Commands: next, prev, goto, policy, play, pause, reset, help</code></section>

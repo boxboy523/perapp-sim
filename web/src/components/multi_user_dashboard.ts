@@ -13,7 +13,7 @@ const percent = new Intl.NumberFormat("en-US", {
 export class MultiUserDashboard {
   public constructor(private readonly root: HTMLElement) {
     this.root.innerHTML = `
-      <nav class="page-nav"><a href="/">Trace replay</a><a class="current" href="/multi-user.html">Multi-user statistics</a></nav>
+      <nav class="page-nav"><a href="/">Trace replay</a><a class="current" href="/multi-user.html">Multi-user statistics</a><a href="/sensitivity.html">Sensitivity</a></nav>
       <header><div><p class="eyebrow">BATCH EVALUATION</p><h1>Multi-user policy statistics</h1></div><p id="multi-status">Loading bundled result…</p></header>
       <section class="loaders"><label>Winner summary <input id="summary-file" type="file" accept=".json,application/json"></label></section>
       <section id="overview" class="metric-cards"></section>

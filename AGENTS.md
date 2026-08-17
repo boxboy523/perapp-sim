@@ -46,6 +46,7 @@ page sharing, GC, background service, 실제 storage throughput과 압축 throug
 - eviction cohort 기반 windowed refault 통계
 - vanilla TypeScript event replay/playground
 - multi-user 통계 페이지
+- 3-factor sensitivity 통계 페이지
 
 현재 기본 정책 이름은 다음과 같다.
 
@@ -94,6 +95,7 @@ oracle-page
 ├── web/
 │   ├── index.html                # event replay
 │   ├── multi-user.html           # aggregate statistics
+│   ├── sensitivity.html          # controlled sweep statistics
 │   ├── src/
 │   └── public/examples/
 └── outputs/                       # generated results; source로 간주하지 않음
@@ -481,6 +483,13 @@ python scripts/build-playground.py
 
 `web/public/examples/multi-user/winner-summary.json`은 현재 bundled example이다.
 집계 schema가 바뀌면 parser test와 예제를 갱신한다.
+
+### Sensitivity statistics: `/sensitivity.html`
+
+`simulator summarize`가 만든 combined `summary.json`을 불러와 capacity, app size
+dispersion, hot ratio 중 하나를 X축으로 선택하고 나머지 둘을 고정한다. 선택된
+조건에서 seed별 결과를 산술 평균해 정책별 line chart와 표로 표시한다. Python의
+정책 결과를 집계할 뿐 웹에서 정책이나 workload를 다시 실행하지 않는다.
 
 외부 접속 개발 서버:
 

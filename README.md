@@ -431,6 +431,12 @@ dispersion, and hot ratio, so each metric can be grouped directly without manual
 joining the manifest. This experiment currently replays the LSApp user selected by
 `configs/lsapp.toml`; it is not an all-user sweep.
 
+With the Vite server running, open `http://localhost:5173/sensitivity.html` and load
+`outputs/perapp-old-first-sensitivity/summary.json`. Select one swept variable for
+the X axis and fixed values for the other two. The page plots the seed mean for each
+policy and shows the exact values and sample counts; it only aggregates the Python
+summary and does not run policies in TypeScript.
+
 ## Event visualizer
 
 Start the web app and open the URL printed by Vite:

@@ -9,6 +9,9 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL("index.html", import.meta.url)),
         multiUser: fileURLToPath(new URL("multi-user.html", import.meta.url)),
+        sensitivity: fileURLToPath(
+          new URL("sensitivity.html", import.meta.url),
+        ),
       },
     },
   },

@@ -113,6 +113,16 @@ h3 {
   flex: 1;
   min-width: 14rem;
 }
+.inline-controls {
+  display: contents;
+}
+[hidden] {
+  display: none !important;
+}
+.sensitivity-chart {
+  width: 100%;
+  min-width: 680px;
+}
 button,
 select,
 input::file-selector-button {
