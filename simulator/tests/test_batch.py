@@ -79,11 +79,12 @@ repetitions = 1
         encoding="utf-8",
     )
 
-    manifest_path = run_batch(config_path)
+    manifest_path = run_batch(config_path, workers=2)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     summary_json, summary_csv = summarize_runs(manifest_path.parent)
 
     assert len(manifest["runs"]) == 2
+    assert manifest["workers"] == 2
     assert summary_json.is_file()
     assert summary_csv.is_file()
     summary = json.loads(summary_json.read_text(encoding="utf-8"))

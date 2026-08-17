@@ -406,11 +406,14 @@ study, uses segment-CLOCK `lru` as the practical baseline, and retains
 
 ```sh
 simulator batch \
-  --config configs/experiments/perapp-old-first-sensitivity.toml
+  --config configs/experiments/perapp-old-first-sensitivity.toml \
+  --workers 4
 simulator summarize outputs/perapp-old-first-sensitivity
 ```
 
 It expands `3 capacity × 3 size dispersion × 3 hot ratio × 3 seeds = 81` runs.
+Each resolved run is independent; `--workers` executes them in separate processes
+on multiple CPU cores while preserving manifest order. The default is one worker.
 Controlled profiles preserve the exact mean of `file_pages + max_anon_pages` while
 changing only the lognormal size dispersion. The hot-ratio override changes both
 file and anon hot ratios without changing total pages:

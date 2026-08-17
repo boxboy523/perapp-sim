@@ -2,12 +2,16 @@
 
 import csv
 import json
+from collections.abc import Callable, Iterable
+from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 from pathlib import Path
 from typing import Any
 
 from simulator.config import ExperimentConfig, load_config, make_run_id
 from simulator.runner import run_resolved_experiment
+
+BatchProgressCallback = Callable[[int, int, str], None]
 
 
 def _set_path(data: dict[str, Any], dotted_path: str, value: object) -> None:
@@ -46,25 +50,57 @@ def expand_sweep(config: ExperimentConfig) -> tuple[ExperimentConfig, ...]:
     return tuple(expanded)
 
 
-def run_batch(config_path: str | Path) -> Path:
+def _run_batch_config(payload: tuple[ExperimentConfig, Path]) -> Path:
+    config, source_path = payload
+    return run_resolved_experiment(config, source_path)
+
+
+def run_batch(
+    config_path: str | Path,
+    *,
+    workers: int = 1,
+    progress: BatchProgressCallback | None = None,
+) -> Path:
     """Execute a validated sweep and save its stable manifest."""
-    source_path = Path(config_path)
+    if workers <= 0:
+        raise ValueError("workers must be positive")
+    source_path = Path(config_path).resolve()
     base = load_config(source_path)
     configs = expand_sweep(base)
     experiment_directory = base.experiment.output_dir / base.experiment.name
     experiment_directory.mkdir(parents=True, exist_ok=True)
+    payloads = [(config, source_path) for config in configs]
+    executor: ProcessPoolExecutor | None = None
+    results: Iterable[Path]
     runs = []
-    for config in configs:
-        run_directory = run_resolved_experiment(config, source_path)
-        runs.append(
-            {
-                "run_id": make_run_id(config),
-                "seed": config.experiment.seed,
-                "directory": str(run_directory),
-                "config": config.model_dump(mode="json", by_alias=True),
-            }
-        )
-    manifest = {"experiment": base.experiment.name, "runs": runs}
+    try:
+        if workers == 1:
+            results = map(_run_batch_config, payloads)
+        else:
+            executor = ProcessPoolExecutor(max_workers=workers)
+            results = executor.map(_run_batch_config, payloads)
+        for index, (config, run_directory) in enumerate(
+            zip(configs, results, strict=True), start=1
+        ):
+            run_id = make_run_id(config)
+            if progress is not None:
+                progress(index, len(configs), run_id)
+            runs.append(
+                {
+                    "run_id": run_id,
+                    "seed": config.experiment.seed,
+                    "directory": str(run_directory),
+                    "config": config.model_dump(mode="json", by_alias=True),
+                }
+            )
+    finally:
+        if executor is not None:
+            executor.shutdown()
+    manifest = {
+        "experiment": base.experiment.name,
+        "workers": workers,
+        "runs": runs,
+    }
     manifest_path = experiment_directory / "manifest.json"
     manifest_path.write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"

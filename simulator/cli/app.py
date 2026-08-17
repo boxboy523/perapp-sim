@@ -77,11 +77,15 @@ def users_command(
 @app.command("batch")
 def batch_command(
     config: Annotated[Path, typer.Option("--config", exists=True, dir_okay=False)],
+    workers: Annotated[int, typer.Option("--workers", min=1)] = 1,
 ) -> None:
     """Run a Cartesian parameter sweep."""
     from simulator.batch import run_batch
 
-    typer.echo(run_batch(config))
+    def report(index: int, total: int, run_id: str) -> None:
+        typer.echo(f"[{index}/{total}] {run_id}", err=True)
+
+    typer.echo(run_batch(config, workers=workers, progress=report))
 
 
 @app.command()

@@ -573,7 +573,8 @@ simulator summarize outputs/memory-pressure-sweep
 
 ```sh
 simulator batch \
-  --config configs/experiments/perapp-old-first-sensitivity.toml
+  --config configs/experiments/perapp-old-first-sensitivity.toml \
+  --workers 4
 simulator summarize outputs/perapp-old-first-sensitivity
 ```
 
@@ -583,6 +584,8 @@ simulator summarize outputs/perapp-old-first-sensitivity
 - 변인: capacity, app size dispersion, hot ratio
 - 기본 격자: 3 × 3 × 3 조건, seed 3개로 총 81 run
 - 현재 workload: `configs/lsapp.toml`이 선택한 단일 LSApp 사용자
+- `simulator batch --workers N`은 resolved run 단위 process 병렬화이며 manifest
+  순서를 유지한다. 기본값 1은 순차 실행이다.
 
 `lru`는 이 프로젝트에서 basic Linux reclaim에 가장 가까운 비교군이지만 실제
 kernel의 multi-list LRU 구현과 동일하다고 표현하지 않는다. combined summary에는
