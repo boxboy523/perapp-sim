@@ -63,12 +63,15 @@ class GlobalLruPolicy(PolicyBase):
             for segment in self._segments
             if segment.app_id != context.launched_app
         )
-        eligible = external_eligible + sum(
-            segment.resident_pages
-            for segment in self._segments
-            if segment.app_id == context.launched_app
-            and not self._protected(segment, context)
-        )
+        fallback_by_group = {
+            memory_class: max(
+                0,
+                getattr(state.apps[context.launched_app], f"resident_{memory_class}")
+                - context.protected_pages.get(memory_class, 0),
+            )
+            for memory_class in GROUPS
+        }
+        eligible = external_eligible + sum(fallback_by_group.values())
         if eligible < target_pages:
             raise MemoryError(f"unable to reclaim target of {target_pages} pages")
 
@@ -80,21 +83,24 @@ class GlobalLruPolicy(PolicyBase):
             segment = self._segments[self._hand]
             self._hand = (self._hand + 1) % len(self._segments)
             using_launched_fallback = reclaimed >= external_target
-            if (
-                segment.resident_pages == 0
-                or self._protected(segment, context)
-                or (
-                    segment.app_id == context.launched_app
-                    and not using_launched_fallback
+            reclaimable = segment.resident_pages
+            if segment.app_id == context.launched_app:
+                reclaimable = min(
+                    reclaimable,
+                    fallback_by_group[segment.memory_class],
                 )
+            if reclaimable == 0 or (
+                segment.app_id == context.launched_app and not using_launched_fallback
             ):
                 continue
             scanned += segment.resident_pages
             if segment.referenced:
                 segment.referenced = False
                 continue
-            pages = min(segment.resident_pages, target_pages - reclaimed)
+            pages = min(reclaimable, target_pages - reclaimed)
             segment.resident_pages -= pages
+            if segment.app_id == context.launched_app:
+                fallback_by_group[segment.memory_class] -= pages
             reclaimed += pages
             victims.append(
                 Victim(
@@ -105,12 +111,6 @@ class GlobalLruPolicy(PolicyBase):
                 )
             )
         return ReclaimDecision(target_pages, scanned, tuple(victims))
-
-    def _protected(self, segment: ClockSegment, context: ReclaimContext) -> bool:
-        if segment.app_id != context.launched_app:
-            return False
-        protected_pages = context.protected_pages.get(segment.memory_class, 0)
-        return segment.index * self.config.group_granularity_pages < protected_pages
 
     def _sync(self, state: SimulationState) -> None:
         for app in sorted(state.apps.values(), key=lambda item: item.profile.app_id):

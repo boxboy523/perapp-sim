@@ -270,6 +270,11 @@ CLOCK과 Oracle-Page에 identity 근사가 필요할 때만 설정된 고정 크
 target = high_watermark_pages - expected_free
 ```
 
+현재 앱의 accessed resident page를 보호한 뒤 `target`이 실제 reclaimable page보다
+크면 공통 engine이 target을 reclaimable page 수로 제한한다. 단, allocation 후 free가
+음수가 되지 않기 위한 최소 reclaim target이 이 상한보다 크면 현재 working set
+자체가 capacity를 넘는 것이므로 명시적 `MemoryError`로 중단한다.
+
 정상 흐름에서 free page가 음수가 되면 안 된다. refault와 신규 allocation을 반드시
 구분한다.
 
@@ -629,8 +634,9 @@ simulator summarize outputs/perapp-old-first-sensitivity
 `configs/experiments/perapp-old-first-sensitivity-expanded.toml`이다. capacity는
 극심한 압력을 포함하도록 125,000..500,000 pages를 5단계로 나누고, 전체 5 × 5 × 5
 조건과 seed 10개(42..51), 총 1,250 run을 실행한다. output은
-`outputs/perapp-old-first-sensitivity-expanded`에 둔다. 기존 81-run config는
-재현성을 위해 유지한다.
+`outputs/perapp-old-first-sensitivity-expanded`에 둔다. 125,000-page 조건에서도
+한 launch의 protected working set이 capacity를 넘지 않도록 이 전용 config의
+`hot_access_rate`는 0.5로 고정한다. 기존 81-run config는 재현성을 위해 유지한다.
 
 `lru`는 이 프로젝트에서 basic Linux reclaim에 가장 가까운 비교군이지만 실제
 kernel의 multi-list LRU 구현과 동일하다고 표현하지 않는다. combined summary에는
@@ -645,6 +651,7 @@ seed와 `sweep__<dotted path>` 열을 기록해 manifest 수동 join 없이 조�
 - capacity 위반 방지
 - refault와 new allocation 구분
 - low/high watermark와 reclaim target
+- 극한 pressure에서 protected-page reclaimable target bound
 - anon growth upper bound
 - 정책들이 동일 access event 사용
 - 현재 앱의 accessed page 보호와 fallback-only 순서

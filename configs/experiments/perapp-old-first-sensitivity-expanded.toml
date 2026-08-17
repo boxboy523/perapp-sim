@@ -3,6 +3,10 @@ extends = "perapp-old-first-sensitivity.toml"
 [experiment]
 name = "perapp-old-first-sensitivity-expanded"
 
+[access]
+# Keep one launch's protected working set below the 125k-page extreme capacity.
+hot_access_rate = 0.5
+
 [sweep]
 repetitions = 10
 

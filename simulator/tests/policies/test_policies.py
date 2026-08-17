@@ -1,3 +1,5 @@
+import pytest
+
 from simulator.config import load_config
 from simulator.model import AppMemoryState, AppProfile, SimulationState
 from simulator.policies import (
@@ -12,6 +14,7 @@ from simulator.policies import (
     TwoQOldFirstPolicy,
     TwoQPolicy,
 )
+from simulator.policies.base import TargetAdjustment, bound_target_adjustment
 from simulator.workload import LaunchAccessEvent
 
 
@@ -88,6 +91,28 @@ def test_global_clock_uses_unaccessed_launched_pages_only_as_fallback() -> None:
     )
 
 
+def test_global_clock_can_reclaim_unprotected_tail_inside_segment() -> None:
+    state = state_with_resident_apps()
+    config = load_config("configs/default.toml")
+    clock_config = config.policy.lru.model_copy(update={"group_granularity_pages": 5})
+    policy = GlobalLruPolicy(clock_config)
+
+    decision = policy.reclaim(
+        state,
+        22,
+        ReclaimContext(
+            step=5,
+            launched_app="app-c",
+            protected_pages={"file_hot": 5, "file_cold": 3},
+        ),
+    )
+
+    assert sum(victim.pages for victim in decision.victims) == 22
+    assert decision.victims[-1].app_id == "app-c"
+    assert decision.victims[-1].memory_class == "file_cold"
+    assert decision.victims[-1].pages == 2
+
+
 def test_acclaim_fae_matches_background_first_clock_order() -> None:
     state = state_with_resident_apps()
     config = load_config("configs/default.toml")
@@ -136,6 +161,22 @@ def test_acclaim_lwp_warms_up_and_handles_zero_previous_demand() -> None:
     assert adjustment.demand_trend is None
     assert adjustment.amplification == 4
     assert adjustment.adjusted_target_pages == 20
+
+
+def test_common_target_bound_respects_protected_pages_and_capacity() -> None:
+    adjustment = TargetAdjustment(107_586, 107_586)
+
+    bounded = bound_target_adjustment(adjustment, 82_000, 100_000)
+
+    assert bounded.default_target_pages == 107_586
+    assert bounded.adjusted_target_pages == 100_000
+
+
+def test_common_target_bound_rejects_working_set_larger_than_capacity() -> None:
+    adjustment = TargetAdjustment(120_000, 120_000)
+
+    with pytest.raises(MemoryError, match="working set exceeds capacity"):
+        bound_target_adjustment(adjustment, 110_000, 100_000)
 
 
 def test_perapp_uses_only_current_frequency_and_recency() -> None:

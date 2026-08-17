@@ -12,7 +12,7 @@ from simulator.policies import (
     ReclaimDecision,
     ReclaimPolicy,
 )
-from simulator.policies.base import TargetAdjustment
+from simulator.policies.base import TargetAdjustment, bound_target_adjustment
 from simulator.workload import LaunchAccessEvent
 
 
@@ -214,6 +214,12 @@ class SimulationEngine:
         anon_cold_refault = min(event.anon_cold_accessed, app.evicted_anon_cold)
         file_refault = file_hot_refault + file_cold_refault
         anon_refault = anon_hot_refault + anon_cold_refault
+        refault_by_class = {
+            "file_hot": file_hot_refault,
+            "file_cold": file_cold_refault,
+            "anon_hot": anon_hot_refault,
+            "anon_cold": anon_cold_refault,
+        }
         required = file_refault + anon_refault + event.new_anon_pages
         expected_free = free_before - required
         default_target = (
@@ -222,15 +228,31 @@ class SimulationEngine:
             else 0
         )
         protected_pages = {
-            "file_hot": min(event.file_hot_accessed, app.resident_file_hot),
-            "file_cold": min(event.file_cold_accessed, app.resident_file_cold),
-            "anon_hot": min(event.anon_hot_accessed, app.resident_anon_hot),
-            "anon_cold": min(event.anon_cold_accessed, app.resident_anon_cold),
+            "file_hot": min(
+                app.resident_file_hot,
+                event.file_hot_accessed - file_hot_refault,
+            ),
+            "file_cold": min(
+                app.resident_file_cold,
+                event.file_cold_accessed - file_cold_refault,
+            ),
+            "anon_hot": min(
+                app.resident_anon_hot,
+                event.anon_hot_accessed - anon_hot_refault,
+            ),
+            "anon_cold": min(
+                app.resident_anon_cold,
+                event.anon_cold_accessed - anon_cold_refault,
+            ),
         }
         maximum_target = self.state.resident_pages - sum(protected_pages.values())
         minimum_target = max(0, -expected_free)
-        target_adjustment = self.policy.adjust_target(
-            default_target,
+        target_adjustment = bound_target_adjustment(
+            self.policy.adjust_target(
+                default_target,
+                minimum_target,
+                maximum_target,
+            ),
             minimum_target,
             maximum_target,
         )
@@ -249,7 +271,7 @@ class SimulationEngine:
             else ReclaimDecision(0, 0, ())
         )
         self._apply_reclaim(decision, event.step)
-        refault_matches = self._apply_refault(app, event)
+        refault_matches = self._apply_refault(app, event, refault_by_class)
         self._apply_new_anon(app, event.new_anon_pages)
         reclaim_latency = self.cost_model.reclaim_latency(decision)
         refault_latency = self.cost_model.refault_latency(file_refault, anon_refault)
@@ -319,19 +341,15 @@ class SimulationEngine:
             self.state.free_pages += victim.pages
 
     def _apply_refault(
-        self, app: AppMemoryState, event: LaunchAccessEvent
+        self,
+        app: AppMemoryState,
+        event: LaunchAccessEvent,
+        refault_by_class: dict[str, int],
     ) -> tuple[RefaultMatch, ...]:
-        accesses = {
-            "file_hot": event.file_hot_accessed,
-            "file_cold": event.file_cold_accessed,
-            "anon_hot": event.anon_hot_accessed,
-            "anon_cold": event.anon_cold_accessed,
-        }
         matches: list[RefaultMatch] = []
-        for memory_class, accessed in accesses.items():
+        for memory_class, pages in refault_by_class.items():
             evicted_name = f"evicted_{memory_class}"
             resident_name = f"resident_{memory_class}"
-            pages = min(accessed, getattr(app, evicted_name))
             remaining = pages
             cohorts = self._eviction_cohorts[(app.profile.app_id, memory_class)]
             while remaining:

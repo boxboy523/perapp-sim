@@ -53,6 +53,35 @@ class TargetAdjustment:
     warmup: bool = False
 
 
+def bound_target_adjustment(
+    adjustment: TargetAdjustment,
+    minimum_target_pages: int,
+    maximum_target_pages: int,
+) -> TargetAdjustment:
+    """Apply capacity and protected-page bounds to any target controller."""
+    if minimum_target_pages > maximum_target_pages:
+        raise MemoryError(
+            "current accessed/refault/new allocation working set exceeds capacity: "
+            f"need at least {minimum_target_pages} reclaimable pages but only "
+            f"{maximum_target_pages} are eligible"
+        )
+    adjusted = min(
+        max(adjustment.adjusted_target_pages, minimum_target_pages),
+        maximum_target_pages,
+    )
+    if adjusted == adjustment.adjusted_target_pages:
+        return adjustment
+    return TargetAdjustment(
+        default_target_pages=adjustment.default_target_pages,
+        adjusted_target_pages=adjusted,
+        history_events=adjustment.history_events,
+        predicted_demand_pages=adjustment.predicted_demand_pages,
+        demand_trend=adjustment.demand_trend,
+        amplification=adjustment.amplification,
+        warmup=adjustment.warmup,
+    )
+
+
 class ReclaimPolicy(Protocol):
     name: str
 

@@ -66,6 +66,7 @@ def test_expanded_sensitivity_sweep_has_five_levels_and_ten_seeds() -> None:
 
     assert len(expanded) == 1_250
     assert {item.experiment.seed for item in expanded} == set(range(42, 52))
+    assert {item.access.hot_access_rate for item in expanded} == {0.5}
     assert {item.system.capacity_pages for item in expanded} == {
         125_000,
         218_750,

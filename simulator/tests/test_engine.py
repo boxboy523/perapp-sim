@@ -74,6 +74,38 @@ def test_refault_is_distinct_from_new_allocation() -> None:
     assert engine.state.apps["app-a"].existing_anon_pages == 5
 
 
+def test_current_app_fallback_does_not_refault_pages_reclaimed_same_step() -> None:
+    config = load_config("configs/default.toml")
+    system = config.system.model_copy(
+        update={
+            "capacity_pages": 90,
+            "low_watermark_ratio": 0.2,
+            "high_watermark_ratio": 0.4,
+        }
+    )
+    lru_config = config.policy.lru.model_copy(update={"group_granularity_pages": 10})
+    config = config.model_copy(
+        update={
+            "system": system,
+            "policy": config.policy.model_copy(update={"lru": lru_config}),
+        }
+    )
+    profile = AppProfile("app-a", 100, 0, 0, 0.0, 1.0, 0.0)
+    engine = SimulationEngine(config, {"app-a": profile}, GlobalLruPolicy(lru_config))
+    app = engine.state.apps["app-a"]
+    app.resident_file_hot = 80
+    app.evicted_file_hot = 20
+    engine.state.free_pages = 10
+
+    result = engine.step(event(0, "app-a", file_hot=50))
+
+    assert result.required_file_refault == 20
+    assert result.reclaim.reclaimed_pages == 46
+    assert result.free_pages_after == system.high_watermark_pages
+    assert app.resident_file_hot == 54
+    engine.state.assert_valid()
+
+
 def test_acclaim_predictor_observes_demand_only_after_each_step() -> None:
     config = load_config("configs/default.toml")
     acclaim_config = config.policy.acclaim.model_copy(

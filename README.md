@@ -149,6 +149,15 @@ else:
     target = 0
 ```
 
+If protected pages in the launched app make the high-watermark target impossible,
+the shared engine caps the target at the number of actually reclaimable pages. If
+even the minimum reclaim needed to keep free memory non-negative exceeds that cap,
+the current working set itself cannot fit and the run fails explicitly.
+
+The expanded 125,000-page sensitivity experiment fixes `hot_access_rate = 0.5`,
+so its extreme-capacity cases stress reclaim without making a single protected
+launch working set intrinsically larger than physical memory.
+
 All policies except Acclaim use that target unchanged. Acclaim's LWP target
 controller may adjust it from completed historical demand windows. Policies still
 only return ordered victims; the shared engine applies them, calculates costs,
